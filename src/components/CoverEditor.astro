@@ -1,0 +1,11 @@
+---
+import Icon from './Icon.astro';
+---
+<div class="cover-editor" data-cover-editor hidden>
+  <div class="cover-editor-actions">
+    <input type="file" accept="image/jpeg,image/png,image/webp" aria-label="Select a cover image" hidden />
+    <button class="nav-link" type="button" data-cover-change aria-label="Edit cover" title="Edit cover"><Icon name="edit" size={17} /></button>
+    <button class="nav-link" type="button" data-cover-reset hidden>Reset cover</button>
+  </div>
+  <p class="player-status" data-cover-status role="status"></p>
+</div>

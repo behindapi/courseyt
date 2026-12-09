@@ -1,0 +1,9 @@
+---
+import CoverEditor from './CoverEditor.astro';
+import Icon from './Icon.astro';
+---
+<div class="course-card-controls" data-course-controls hidden>
+  <button class="icon-button playlist-drag-handle" type="button" data-drag-handle aria-keyshortcuts="ArrowUp ArrowDown" aria-describedby="course-order-help"><Icon name="grip" size={18} /></button>
+  <CoverEditor />
+  <button class="icon-button playlist-remove" type="button" data-remove-course><Icon name="trash" size={18} /></button>
+</div>

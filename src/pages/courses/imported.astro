@@ -1,0 +1,210 @@
+---
+import Icon from '../../components/Icon.astro';
+import LessonPlayer from '../../components/LessonPlayer.astro';
+import PlaylistEditor from '../../components/PlaylistEditor.astro';
+import Site from '../../layouts/Site.astro';
+import { course, posterUrl } from '../../data/course';
+---
+<Site page="lesson" title="Imported course — courseyt" description="Watch a course saved in this browser."
+  image={posterUrl(course.lessons[0])}>
+  <section class="hero content-hero" aria-labelledby="imported-title">
+    <div class="wrap content-inner">
+      <div class="page-intro lesson-intro">
+        <a class="back-link" href="/courses/"><Icon name="back" size={17} /> All courses</a>
+        <p class="eyebrow" id="imported-video-number" hidden></p>
+        <h1 id="imported-title">Imported course</h1>
+        <p id="empty-playlist" hidden>This playlist is empty. Add videos from the sidebar.</p>
+        <p id="unavailable-course" hidden>This course isn’t saved in this browser.</p>
+        <noscript><p>Enable JavaScript to open an imported course.</p></noscript>
+      </div>
+      <div class="lesson-grid imported-lesson" data-lesson hidden>
+        <LessonPlayer>
+          <img slot="poster" class="poster" data-src={course.cover.src} width={course.cover.width}
+            height={course.cover.height} alt="" data-default-system-cover decoding="async" hidden />
+          <a class="nav-link" id="next-imported-video" hidden>Next video <Icon name="arrow" size={17} /></a>
+        </LessonPlayer>
+        <div class="lesson-sidebar">
+          <PlaylistEditor />
+          <section class="chapter-panel" id="imported-chapters" aria-labelledby="imported-chapters-title" hidden>
+            <h2 id="imported-chapters-title"><Icon name="chapters" size={19} /> Chapters</h2>
+            <ol></ol>
+            <template id="imported-chapter">
+              <li>
+                <button class="chapter" type="button" data-chapter>
+                  <span class="chapter-number" aria-hidden="true"></span>
+                  <span data-chapter-title></span>
+                  <time></time>
+                </button>
+              </li>
+            </template>
+          </section>
+        </div>
+      </div>
+    </div>
+  </section>
+</Site>
+<script>
+  import { formatDuration, watchUrl } from '../../data/course';
+  import { loadCourseCover } from '../../scripts/course-covers';
+  import {
+    builtInCourseId, cachePlaylistVideos, importedCourseUrl, playlistStoragePath, playlistWatchUrl, readImportedCourse, rememberImportedVideo, videoEntryKey,
+    type ImportedCourse,
+  } from '../../scripts/imported-courses';
+  import { setupLesson } from '../../scripts/lesson';
+  import { setupPlaylistEditor } from '../../scripts/playlist-editor';
+  import { courseProgressKey, readPlaylistProgress } from '../../scripts/progress';
+
+  const params = new URLSearchParams(location.search);
+  const id = params.get('id');
+  const course = id ? readImportedCourse(id) : undefined;
+
+  if (course) showImportedCourse(course);
+  else document.querySelector<HTMLElement>('#unavailable-course')!.hidden = false;
+
+  function showImportedCourse(course: ImportedCourse) {
+    const heading = document.querySelector<HTMLElement>('#imported-title')!;
+    const editor = document.querySelector<HTMLElement>('#playlist-editor')!;
+    const lesson = document.querySelector<HTMLElement>('[data-lesson]')!;
+    const watch = lesson.querySelector<HTMLAnchorElement>('[data-watch]')!;
+    const nextLink = document.querySelector<HTMLAnchorElement>('#next-imported-video')!;
+    const videoNumber = document.querySelector<HTMLElement>('#imported-video-number')!;
+    const empty = document.querySelector<HTMLElement>('#empty-playlist')!;
+    const chapterPanel = document.querySelector<HTMLElement>('#imported-chapters')!;
+    const chapterList = chapterPanel.querySelector('ol')!;
+    const chapterTemplate = chapterPanel.querySelector<HTMLTemplateElement>('#imported-chapter')!;
+    const player = lesson.querySelector<HTMLElement>('.lesson-video')!;
+    const defaultCover = lesson.querySelector<HTMLImageElement>('[data-default-system-cover]')!;
+    const path = importedCourseUrl(course.id);
+    const storagePath = playlistStoragePath(course.id);
+    let playback: ReturnType<typeof setupLesson> | undefined;
+    let activeVideoKey: string | undefined;
+    let nativeIndex = 0;
+    let nativePlayback = course.kind === 'playlist';
+    let nativeSelect: ((index: number) => void) | undefined;
+
+    document.title = `${course.title} — courseyt`;
+    heading.textContent = course.title;
+    lesson.dataset.videoTitle = course.title;
+    function showNativePlaylist(playlistId: string, selectedIndex?: number) {
+      playback?.dispose();
+      const progressKey = courseProgressKey(storagePath, playlistId);
+      const progress = readPlaylistProgress(progressKey);
+      nativeIndex = selectedIndex ?? (typeof progress === 'object' ? progress.index : 0);
+      lesson.dataset.courseProgress = progressKey;
+      watch.href = playlistWatchUrl(playlistId);
+      let playlistOrder = '';
+
+      playback = setupLesson(lesson, {
+        playlistId,
+        playlistStartIndex: selectedIndex,
+        onPlaylistUpdate(videos, activeIndex, playVideoAt) {
+          nativeIndex = activeIndex;
+          nativeSelect = playVideoAt;
+          const order = videos.join(',');
+          if (playlistOrder !== order) {
+            playlistOrder = order;
+            try {
+              cachePlaylistVideos(course.id, playlistId, videos);
+              editing.refreshFromStorage();
+            } catch {
+              // Unavailable browser storage must not interrupt playback.
+            }
+          }
+          const active = readImportedCourse(course.id)?.videos?.[nativeIndex];
+          editing.updateCurrent(active && videoEntryKey(active));
+        },
+      });
+      const active = readImportedCourse(course.id)?.videos?.[nativeIndex];
+      editing.updateCurrent(active && videoEntryKey(active));
+    }
+
+    function showVideos(videos: NonNullable<ImportedCourse['videos']>, selected?: string) {
+      const video = videos.find((item) => videoEntryKey(item) === selected) ?? videos[0];
+      const key = video && videoEntryKey(video);
+      const needsPlayer = nativePlayback || key !== activeVideoKey;
+      nativePlayback = false;
+
+      if (needsPlayer) {
+        playback?.dispose();
+        playback = undefined;
+        chapterList.replaceChildren();
+        chapterPanel.hidden = true;
+        activeVideoKey = key;
+      }
+
+      nextLink.hidden = true;
+      videoNumber.hidden = true;
+      empty.hidden = Boolean(video);
+      player.hidden = !video;
+      defaultCover.hidden = course.id !== builtInCourseId || !video || video !== videos[0];
+      if (!defaultCover.hidden && !defaultCover.hasAttribute('src')) defaultCover.src = defaultCover.dataset.src!;
+      lesson.classList.toggle('imported-lesson-empty', !video);
+      editing.updateCurrent(key);
+      if (!video) return;
+
+      const index = videos.indexOf(video);
+      const next = videos[index + 1];
+      if (next) {
+        nextLink.href = importedCourseUrl(course.id, videoEntryKey(next));
+        nextLink.hidden = false;
+      }
+
+      if (videos.length > 1) {
+        videoNumber.textContent = `Video ${index + 1} of ${videos.length}`;
+        videoNumber.hidden = false;
+      }
+
+      if (needsPlayer) {
+        lesson.querySelector<HTMLElement>('[data-status]')!.textContent = '';
+        lesson.querySelector<HTMLElement>('[data-play-label]')!.textContent = 'Play video';
+        lesson.dataset.video = video.videoId;
+        lesson.dataset.courseProgress = courseProgressKey(storagePath, key);
+        watch.href = watchUrl(video.videoId);
+        for (const [chapterIndex, chapter] of video.chapters.entries()) {
+          const item = document.importNode(chapterTemplate.content, true);
+          const button = item.querySelector<HTMLButtonElement>('[data-chapter]')!;
+          const time = item.querySelector('time')!;
+          button.dataset.chapter = String(chapter.seconds);
+          if (chapter.seconds === 0) button.setAttribute('aria-current', 'true');
+          item.querySelector('.chapter-number')!.textContent = String(chapterIndex + 1).padStart(2, '0');
+          item.querySelector('[data-chapter-title]')!.textContent = chapter.title;
+          time.dateTime = `PT${chapter.seconds}S`;
+          time.textContent = formatDuration(chapter.seconds);
+          chapterList.append(item);
+        }
+        chapterPanel.hidden = !video.chapters.length;
+        playback = setupLesson(lesson, { onPlaying: () => rememberImportedVideo(course.id, key) });
+      }
+
+    }
+
+    const coverImage = lesson.querySelector<HTMLImageElement>('[data-course-cover]')!;
+    void loadCourseCover(coverImage, storagePath);
+    const editing = setupPlaylistEditor(editor, course, () => playback?.saveProgress(), (original, saved) => {
+      const oldKeys = (original.videos ?? []).map(videoEntryKey);
+      const current = original.kind === 'playlist' ? oldKeys[nativeIndex] : activeVideoKey;
+      const newKeys = (saved.videos ?? []).map(videoEntryKey);
+      const oldIndex = current ? oldKeys.indexOf(current) : -1;
+      const next = current && newKeys.includes(current) ? current :
+        oldKeys.slice(oldIndex + 1).find((key) => newKeys.includes(key)) ??
+        newKeys[Math.min(Math.max(0, oldIndex), newKeys.length - 1)];
+      showVideos(saved.videos ?? [], next);
+      history.replaceState(history.state, '', next === newKeys[0] ? path : importedCourseUrl(course.id, next));
+    }, (video, index) => {
+      const saved = readImportedCourse(course.id) ?? course;
+      const key = videoEntryKey(video);
+      if (saved.kind === 'playlist') {
+        if (nativeSelect) nativeSelect(index);
+        else showNativePlaylist(saved.playlistId, index);
+      } else {
+        playback?.saveProgress();
+        showVideos(saved.videos, key);
+        history.replaceState(history.state, '', index === 0 ? path : importedCourseUrl(course.id, key));
+      }
+    });
+
+    if (course.kind === 'playlist') showNativePlaylist(course.playlistId);
+    else showVideos(course.videos, params.get('video') ?? undefined);
+    lesson.hidden = false;
+  }
+</script>

@@ -1,6 +1,6 @@
 ---
 interface Props {
-  name: 'arrow' | 'back' | 'play' | 'external' | 'chapters' | 'edit';
+  name: 'arrow' | 'back' | 'play' | 'external' | 'chapters' | 'edit' | 'grip' | 'trash';
   size?: number;
 }
 
@@ -13,4 +13,6 @@ const { name, size = 20 } = Astro.props;
   {name === 'external' && <path d="M13 5h6v6m0-6-8 8m6 0v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h5" />}
   {name === 'chapters' && <path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01" />}
   {name === 'edit' && <path d="m14.5 6.5 3 3M4 20l1-4 12-12a2.12 2.12 0 0 1 3 3L8 19l-4 1Z" />}
+  {name === 'grip' && <path stroke-width="3" d="M9 5h.01M15 5h.01M9 12h.01M15 12h.01M9 19h.01M15 19h.01" />}
+  {name === 'trash' && <path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5" />}
 </svg>

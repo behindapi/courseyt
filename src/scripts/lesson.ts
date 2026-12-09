@@ -1,7 +1,12 @@
-import { readCourseProgress, saveCourseProgress } from './progress';
+import { readCourseProgress, readPlaylistProgress, saveCourseProgress, savePlaylistProgress } from './progress';
 
 interface YouTubePlayer {
+  cuePlaylist(options: { listType: 'playlist'; list: string }): void;
   getCurrentTime(): number;
+  getPlaylist(): string[] | undefined;
+  getPlaylistIndex(): number;
+  loadPlaylist(options: { listType: 'playlist'; list: string; index: number; startSeconds: number }): void;
+  playVideoAt(index: number): void;
   seekTo(seconds: number, allowSeekAhead: boolean): void;
   destroy(): void;
 }
@@ -27,19 +32,27 @@ declare global {
 const youtubeOrigin = 'https://www.youtube.com';
 const playerState = { ended: 0, playing: 1, paused: 2 } as const;
 const progressIntervalMs = 5000;
+let youtubeApi: Promise<YouTubeAPI> | undefined;
+
+interface LessonOptions {
+  playlistId?: string;
+  playlistStartIndex?: number;
+  onPlaying?: () => void;
+  onPlaylistUpdate?: (videos: string[], index: number, playVideoAt: (index: number) => void) => void;
+}
 
 function loadYouTubeAPI(signal: AbortSignal): Promise<YouTubeAPI> {
-  return new Promise((resolve, reject) => {
-    if (window.YT?.Player) {
-      resolve(window.YT);
-      return;
-    }
-
+  if (signal.aborted) return Promise.reject(signal.reason);
+  if (window.YT?.Player) return Promise.resolve(window.YT);
+  youtubeApi ??= new Promise((resolve, reject) => {
     const script = document.createElement('script');
+    const timeout = window.setTimeout(fail, 20000);
 
     function fail() {
+      window.clearTimeout(timeout);
       script.remove();
       delete window.onYouTubeIframeAPIReady;
+      youtubeApi = undefined;
       reject(new Error('The YouTube player could not load.'));
     }
 
@@ -49,20 +62,85 @@ function loadYouTubeAPI(signal: AbortSignal): Promise<YouTubeAPI> {
         return;
       }
 
-      signal.removeEventListener('abort', fail);
+      window.clearTimeout(timeout);
       delete window.onYouTubeIframeAPIReady;
       resolve(window.YT);
     };
 
-    signal.addEventListener('abort', fail, { once: true });
     script.addEventListener('error', fail, { once: true });
     script.src = `${youtubeOrigin}/iframe_api`;
     script.async = true;
     document.head.append(script);
   });
+  return new Promise((resolve, reject) => {
+    const abort = () => reject(signal.reason);
+    signal.addEventListener('abort', abort, { once: true });
+    youtubeApi!.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
+  });
 }
 
-export function setupLesson(lesson: HTMLElement) {
+export async function loadPlaylistVideos(playlistId: string, preview: HTMLElement, signal?: AbortSignal) {
+  signal?.throwIfAborted();
+  const iframe = document.createElement('iframe');
+  const embed = new URL('/embed', youtubeOrigin);
+  embed.search = new URLSearchParams({
+    listType: 'playlist', list: playlistId, enablejsapi: '1', autoplay: '0', origin: location.origin,
+  }).toString();
+  iframe.title = 'Load videos from YouTube';
+  iframe.src = embed.href;
+  iframe.tabIndex = -1;
+  preview.append(iframe);
+
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  signal?.addEventListener('abort', cancel, { once: true });
+  const timeout = window.setTimeout(() => controller.abort(), 20000);
+  let instance: YouTubePlayer | undefined;
+  let poll: number | undefined;
+
+  try {
+    const api = await loadYouTubeAPI(controller.signal);
+    return await new Promise<string[]>((resolve, reject) => {
+      function fail() {
+        reject(new Error('The YouTube playlist could not load.'));
+      }
+
+      if (controller.signal.aborted) return fail();
+      controller.signal.addEventListener('abort', fail, { once: true });
+      instance = new api.Player(iframe, {
+        events: {
+          onReady({ target }) {
+            if (controller.signal.aborted) return;
+            function checkVideos() {
+              const videos = target.getPlaylist();
+              if (!videos?.length) return false;
+              resolve(videos);
+              return true;
+            }
+
+            if (!checkVideos()) {
+              target.cuePlaylist({ listType: 'playlist', list: playlistId });
+              poll = window.setInterval(checkVideos, 150);
+            }
+          },
+          onStateChange() {},
+          onAutoplayBlocked() {},
+          onError: fail,
+        },
+      });
+    });
+  } finally {
+    signal?.removeEventListener('abort', cancel);
+    window.clearTimeout(timeout);
+    window.clearInterval(poll);
+    instance?.destroy();
+    iframe.remove();
+  }
+}
+
+export function setupLesson(lesson: HTMLElement, { playlistId, playlistStartIndex, onPlaying, onPlaylistUpdate }: LessonOptions = {}) {
+  const listeners = new AbortController();
+  const eventOptions = { signal: listeners.signal };
   const frame = lesson.querySelector<HTMLElement>('[data-player]')!;
   const poster = lesson.querySelector<HTMLElement>('[data-poster]')!;
   const play = lesson.querySelector<HTMLButtonElement>('[data-play]')!;
@@ -72,7 +150,11 @@ export function setupLesson(lesson: HTMLElement) {
   const chapters = lesson.querySelectorAll<HTMLButtonElement>('[data-chapter]');
   const source = new URL(watch.href);
   const progressKey = lesson.dataset.courseProgress!;
-  let lastSaved = readCourseProgress(progressKey);
+  let lastSaved = playlistId ? undefined : readCourseProgress(progressKey);
+  let playlistProgress = playlistId ? readPlaylistProgress(progressKey) : undefined;
+  const initialPlaylistPosition = playlistStartIndex !== undefined
+    ? { index: playlistStartIndex, seconds: typeof playlistProgress === 'object' && playlistProgress.index === playlistStartIndex ? playlistProgress.seconds : 0 }
+    : typeof playlistProgress === 'object' && (playlistProgress.index || playlistProgress.seconds) ? playlistProgress : undefined;
 
   let selectedTime = 0;
   let player: YouTubePlayer | undefined;
@@ -80,6 +162,7 @@ export function setupLesson(lesson: HTMLElement) {
   let warmed = false;
   let hasPlayed = false;
   let progressTimer: number | undefined;
+  let releasePlayer: (() => void) | undefined;
 
   function selectStart(seconds: number) {
     selectedTime = seconds;
@@ -98,12 +181,30 @@ export function setupLesson(lesson: HTMLElement) {
   function rememberProgress() {
     if (!hasPlayed || !player) return;
     const seconds = Math.floor(player.getCurrentTime());
-    if (!Number.isSafeInteger(seconds) || seconds < 0 || seconds === lastSaved) return;
-    saveCourseProgress(progressKey, seconds);
-    lastSaved = seconds;
+    if (!Number.isSafeInteger(seconds) || seconds < 0) return;
+    if (playlistId) {
+      const index = player.getPlaylistIndex();
+      const videos = player.getPlaylist();
+      if (videos?.length && index >= 0) onPlaylistUpdate?.(videos, index, (next) => player?.playVideoAt(next));
+      if (Number.isSafeInteger(index) && index >= 0 &&
+        (typeof playlistProgress !== 'object' || playlistProgress.index !== index || playlistProgress.seconds !== seconds)) {
+        playlistProgress = { index, seconds };
+        savePlaylistProgress(progressKey, playlistProgress);
+      }
+    } else if (seconds !== lastSaved) {
+      saveCourseProgress(progressKey, seconds);
+      lastSaved = seconds;
+    }
   }
 
-  if (lastSaved === 'completed') {
+  if (initialPlaylistPosition) {
+    playLabel.textContent = initialPlaylistPosition.seconds || playlistStartIndex === undefined
+      ? `Resume video ${initialPlaylistPosition.index + 1}` : `Play video ${initialPlaylistPosition.index + 1}`;
+  } else if (playlistProgress === 'completed') {
+    playLabel.textContent = 'Replay playlist';
+  } else if (playlistId) {
+    playLabel.textContent = 'Play playlist';
+  } else if (lastSaved === 'completed') {
     playLabel.textContent = 'Replay video';
   } else if (lastSaved) {
     selectStart(lastSaved);
@@ -112,10 +213,10 @@ export function setupLesson(lesson: HTMLElement) {
     playLabel.textContent = `Resume from ${minutes}:${seconds}`;
   }
 
-  window.addEventListener('pagehide', rememberProgress);
+  window.addEventListener('pagehide', rememberProgress, eventOptions);
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) rememberProgress();
-  });
+  }, eventOptions);
 
   function warmConnection() {
     if (warmed) return;
@@ -126,15 +227,15 @@ export function setupLesson(lesson: HTMLElement) {
     document.head.append(hint);
   }
 
-  play.addEventListener('pointerenter', warmConnection, { once: true });
-  play.addEventListener('focus', warmConnection, { once: true });
+  play.addEventListener('pointerenter', warmConnection, { once: true, ...eventOptions });
+  play.addEventListener('focus', warmConnection, { once: true, ...eventOptions });
 
   for (const chapter of chapters) {
     chapter.addEventListener('click', () => {
       selectStart(Number(chapter.dataset.chapter));
       playLabel.textContent = 'Play video';
       player?.seekTo(selectedTime, true);
-    });
+    }, eventOptions);
   }
 
   play.addEventListener('click', async () => {
@@ -152,14 +253,18 @@ export function setupLesson(lesson: HTMLElement) {
     iframe.title = `YouTube video · ${lesson.dataset.videoTitle}`;
     iframe.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
     iframe.allowFullscreen = true;
-    const embed = new URL(`/embed/${lesson.dataset.video}`, youtubeOrigin);
+    const embed = new URL(playlistId ? '/embed' : `/embed/${lesson.dataset.video}`, youtubeOrigin);
     embed.search = new URLSearchParams({
-      autoplay: '1',
+      autoplay: initialPlaylistPosition ? '0' : '1',
       enablejsapi: '1',
       playsinline: '1',
       origin: location.origin,
       start: String(start),
     }).toString();
+    if (playlistId) {
+      embed.searchParams.set('listType', 'playlist');
+      embed.searchParams.set('list', playlistId);
+    }
     iframe.src = embed.href;
     iframe.tabIndex = -1;
     frame.prepend(iframe);
@@ -168,10 +273,9 @@ export function setupLesson(lesson: HTMLElement) {
     let instance: YouTubePlayer | undefined;
     let failed = false;
 
-    function fail() {
+    releasePlayer = () => {
       if (failed) return;
       failed = true;
-      const hadFocus = document.activeElement === iframe;
       clearTimeout(timeout);
       window.clearInterval(progressTimer);
       hasPlayed = false;
@@ -183,6 +287,12 @@ export function setupLesson(lesson: HTMLElement) {
       frame.removeAttribute('aria-busy');
       poster.hidden = false;
       play.removeAttribute('aria-disabled');
+    };
+
+    function fail() {
+      if (failed) return;
+      const hadFocus = document.activeElement === iframe;
+      releasePlayer?.();
       status.textContent = 'The video couldn’t load. Try Play again or watch on YouTube.';
       if (hadFocus) play.focus();
     }
@@ -205,7 +315,11 @@ export function setupLesson(lesson: HTMLElement) {
             poster.hidden = true;
             frame.removeAttribute('aria-busy');
             status.textContent = '';
-            if (selectedTime !== start) player.seekTo(selectedTime, true);
+            if (playlistId && initialPlaylistPosition) {
+              player.loadPlaylist({ listType: 'playlist', list: playlistId, index: initialPlaylistPosition.index, startSeconds: initialPlaylistPosition.seconds });
+            } else if (selectedTime !== start) {
+              player.seekTo(selectedTime, true);
+            }
           },
           onStateChange(event) {
             if (failed) return;
@@ -213,6 +327,8 @@ export function setupLesson(lesson: HTMLElement) {
 
             if (event.data === playerState.playing) {
               hasPlayed = true;
+              onPlaying?.();
+              if (playlistId) rememberProgress();
               progressTimer = window.setInterval(rememberProgress, progressIntervalMs);
               if (!performance.getEntriesByName('courseyt-click-to-playing').length) {
                 performance.measure('courseyt-click-to-playing', { start: startMark.startTime, end: performance.now() });
@@ -222,8 +338,17 @@ export function setupLesson(lesson: HTMLElement) {
               rememberProgress();
             } else if (event.data === playerState.ended && hasPlayed) {
               hasPlayed = false;
-              saveCourseProgress(progressKey, 'completed');
-              lastSaved = 'completed';
+              if (playlistId) {
+                const listLength = player?.getPlaylist()?.length;
+                const index = player?.getPlaylistIndex();
+                if (listLength && index !== undefined && index >= 0) {
+                  playlistProgress = index === listLength - 1 ? 'completed' : { index: index + 1, seconds: 0 };
+                  savePlaylistProgress(progressKey, playlistProgress);
+                }
+              } else {
+                saveCourseProgress(progressKey, 'completed');
+                lastSaved = 'completed';
+              }
             }
           },
           onAutoplayBlocked() {
@@ -235,5 +360,13 @@ export function setupLesson(lesson: HTMLElement) {
     } catch {
       fail();
     }
-  });
+  }, eventOptions);
+
+  return {
+    saveProgress: rememberProgress,
+    dispose() {
+      listeners.abort();
+      releasePlayer?.();
+    },
+  };
 }

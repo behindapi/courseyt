@@ -1,0 +1,27 @@
+---
+import Icon from './Icon.astro';
+
+interface Props {
+  watchUrl?: string;
+  creator?: string;
+}
+
+const { watchUrl, creator } = Astro.props;
+---
+<div class="lesson-video">
+  <div class="player app-frame" data-player>
+    <div class="player-poster" data-poster>
+      <slot name="poster" />
+      <img class="poster" data-course-cover alt="" hidden />
+      <button class="play-button" type="button" data-play>
+        <Icon name="play" size={24} /> <span data-play-label>Play video</span>
+      </button>
+    </div>
+  </div>
+  <div class="video-details">
+    {creator && <p>Video by {creator}</p>}
+    <a class="external-link" data-watch href={watchUrl} target="_blank" rel="noopener">Watch on YouTube <Icon name="external" size={17} /></a>
+  </div>
+  <p class="player-status" role="status" data-status></p>
+  <slot />
+</div>

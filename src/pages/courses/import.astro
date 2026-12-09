@@ -1,0 +1,95 @@
+---
+import Icon from '../../components/Icon.astro';
+import Site from '../../layouts/Site.astro';
+import { course, posterUrl } from '../../data/course';
+---
+<Site page="catalog" title="Import a course — courseyt" description="Save YouTube videos or a playlist as a course in this browser."
+  image={posterUrl(course.lessons[0])}>
+  <section class="hero content-hero" aria-labelledby="import-title">
+    <div class="wrap content-inner">
+      <div class="page-intro lesson-intro">
+        <a class="back-link" href="/courses/"><Icon name="back" size={17} /> All courses</a>
+        <h1 id="import-title">Import a course<span class="title-dot">.</span></h1>
+        <p>Your imported courses are saved in this browser.</p>
+      </div>
+      <form class="chapter-panel course-import-form" id="course-import" novalidate>
+        <div>
+          <label for="video-url">YouTube links</label>
+          <textarea id="video-url" rows="3" inputmode="url" autocomplete="off" spellcheck="false" required
+            placeholder="https://www.youtube.com/watch?v=…" aria-describedby="video-help import-error"></textarea>
+          <p id="video-help">Paste a public playlist link or one video link per line.</p>
+        </div>
+        <div>
+          <label for="course-title">Course title</label>
+          <input id="course-title" type="text" required aria-describedby="import-error" />
+        </div>
+        <div id="chapter-fields">
+          <label for="course-chapters">Chapters for the first video (optional)</label>
+          <textarea id="course-chapters" rows="5" aria-describedby="chapter-help import-error"
+            placeholder={'0:00 Introduction\n4:30 First topic'}></textarea>
+          <p id="chapter-help">Enter one timestamp and chapter title per line. Use M:SS or H:MM:SS.</p>
+        </div>
+        <p id="import-error" class="import-error" role="alert" hidden></p>
+        <button class="primary-button" type="submit">Import course <Icon name="arrow" size={17} /></button>
+        <noscript><p>Enable JavaScript to save courses in this browser.</p></noscript>
+      </form>
+    </div>
+  </section>
+</Site>
+<script>
+  import { parseChapters, parseCourseLinks, parseYouTubePlaylistId, saveImportedCourse } from '../../scripts/imported-courses';
+
+  const form = document.querySelector<HTMLFormElement>('#course-import')!;
+  const videoInput = document.querySelector<HTMLTextAreaElement>('#video-url')!;
+  const titleInput = document.querySelector<HTMLInputElement>('#course-title')!;
+  const chapterFields = document.querySelector<HTMLElement>('#chapter-fields')!;
+  const chaptersInput = document.querySelector<HTMLTextAreaElement>('#course-chapters')!;
+  const error = document.querySelector<HTMLElement>('#import-error')!;
+
+  function showError(message: string, field?: HTMLElement) {
+    error.textContent = message;
+    error.hidden = false;
+    field?.setAttribute('aria-invalid', 'true');
+    field?.focus();
+  }
+
+  function updateChapterFields() {
+    chapterFields.hidden = !videoInput.value.trim().includes('\n') && Boolean(parseYouTubePlaylistId(videoInput.value));
+  }
+
+  updateChapterFields();
+  videoInput.addEventListener('input', updateChapterFields);
+
+  form.addEventListener('input', (event) => {
+    const field = event.target as HTMLElement;
+    if (field.hasAttribute('aria-invalid')) {
+      field.removeAttribute('aria-invalid');
+      error.hidden = true;
+    }
+  });
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    form.querySelector('[aria-invalid]')?.removeAttribute('aria-invalid');
+    const links = parseCourseLinks(videoInput.value);
+    if ('error' in links) return showError(links.error, videoInput);
+
+    const title = titleInput.value.trim();
+    if (!title) return showError('Enter a course title.', titleInput);
+
+    const source = links.source;
+    if (source.kind === 'videos') {
+      const parsed = parseChapters(chaptersInput.value);
+      if (!parsed.chapters) return showError(parsed.error, chaptersInput);
+      source.videos[0].chapters = parsed.chapters;
+    }
+
+    try {
+      saveImportedCourse(title, source);
+    } catch {
+      showError('The course could not be saved. Check that browser storage is available and try again.');
+      return;
+    }
+    location.assign('/courses/');
+  });
+</script>

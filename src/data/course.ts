@@ -1,5 +1,6 @@
 export const course = {
   path: '/courses/system-design/',
+  cover: { src: '/images/system-design/course-cover.jpg', width: 612, height: 344 },
   title: 'System Design Foundations and Interview Practice',
   topic: 'Software engineering',
   description: 'Learn the building blocks of scalable systems, then apply them to a URL shortener, Kafka, and an end-to-end design.',
@@ -89,8 +90,8 @@ export function lessonPath(lesson: Lesson) {
   return lesson.slug ? `${course.path}${lesson.slug}/` : course.path;
 }
 
-export function watchUrl(lesson: Lesson) {
-  return `https://www.youtube.com/watch?v=${lesson.videoId}`;
+export function watchUrl(videoId: string) {
+  return `https://www.youtube.com/watch?v=${videoId}`;
 }
 
 export function posterUrl(lesson: Lesson) {

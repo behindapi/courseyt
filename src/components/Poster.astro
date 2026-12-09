@@ -1,8 +1,9 @@
 ---
-import { posterUrl, type Lesson } from '../data/course';
+import { course, posterUrl, type Lesson } from '../data/course';
 
-interface Props { lesson: Lesson; priority?: boolean }
+interface Props { lesson?: Lesson; priority?: boolean }
 const { lesson, priority = false } = Astro.props;
+const { src, width, height } = lesson ? { src: posterUrl(lesson), width: 800, height: 450 } : course.cover;
 ---
-<img class="poster" src={posterUrl(lesson)} width="800" height="450" alt=""
+<img class="poster" src={src} width={width} height={height} alt=""
   fetchpriority={priority ? 'high' : 'auto'} decoding="async" />

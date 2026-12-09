@@ -47,7 +47,7 @@ const { title, description, image, page } = Astro.props;
               <a class="primary-button nav-action" href="#username">Start learning</a>
             </>
           ) : (
-            <a class="nav-link" href="/courses/" aria-current={page === 'catalog' ? 'page' : undefined}>Courses</a>
+            <a class="primary-button nav-action" href="/courses/" aria-current={page === 'catalog' ? 'page' : undefined}>Courses</a>
           )}
         </nav>
       </div>
@@ -55,3 +55,12 @@ const { title, description, image, page } = Astro.props;
     <main id="main" tabindex="-1"><slot /></main>
   </body>
 </html>
+<script>
+  const header = document.querySelector<HTMLElement>('.site-header')!;
+  function updateHeader() {
+    header.classList.toggle('site-header-expanded', window.scrollY > 8);
+  }
+  updateHeader();
+  window.addEventListener('scroll', updateHeader, { passive: true });
+  window.addEventListener('pageshow', updateHeader);
+</script>

@@ -1,0 +1,41 @@
+---
+import Icon from './Icon.astro';
+---
+<section class="chapter-panel playlist-editor" id="playlist-editor" aria-labelledby="playlist-editor-title" hidden>
+  <h2 id="playlist-editor-title"><Icon name="chapters" size={19} /> Course videos</h2>
+  <div id="playlist-load" hidden>
+    <p class="collection-hint">Load the video list from YouTube to start editing.</p>
+    <button class="primary-button" id="load-videos" type="button">Load videos</button>
+    <div class="playlist-load-preview" id="load-preview" hidden></div>
+  </div>
+  <div id="playlist-videos" hidden>
+    <p class="collection-hint" id="playlist-empty" hidden>Add links below to start your playlist.</p>
+    <p class="collection-hint" id="reorder-hint">Drag a handle or use its arrow keys to reorder videos.</p>
+    <ol></ol>
+    <button class="nav-link" id="undo-removal" type="button" hidden>Undo removal</button>
+    <template id="playlist-edit-row">
+      <li class="playlist-edit-row">
+        <button class="icon-button playlist-drag-handle" type="button" data-drag-handle aria-describedby="reorder-hint"><Icon name="grip" size={18} /></button>
+        <div class="playlist-video-info">
+          <button class="playlist-video-select" type="button" data-select-video></button>
+          <a class="playlist-video-source" data-source-link target="_blank" rel="noopener"></a>
+        </div>
+        <button class="icon-button playlist-remove" data-remove-video type="button"><Icon name="trash" size={18} /></button>
+      </li>
+    </template>
+  </div>
+  <form class="course-import-form playlist-add-form" id="playlist-add" novalidate hidden>
+    <div>
+      <label for="playlist-links">YouTube video links</label>
+      <textarea id="playlist-links" rows="2" inputmode="url" spellcheck="false" aria-describedby="playlist-link-hint playlist-edit-error"></textarea>
+      <p id="playlist-link-hint">Paste one video link per line.</p>
+    </div>
+    <button class="primary-button" type="submit">Add videos</button>
+  </form>
+  <p class="playlist-edit-error" role="alert" id="playlist-edit-error" hidden></p>
+  <p class="player-status" role="status" id="playlist-edit-status"></p>
+  <div class="playlist-edit-actions" id="playlist-save-actions" hidden>
+    <button class="nav-link" id="cancel-playlist" type="button">Cancel</button>
+    <button class="primary-button" id="save-playlist" type="button" disabled>Save changes</button>
+  </div>
+</section>

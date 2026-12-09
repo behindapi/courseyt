@@ -1,4 +1,6 @@
 type CourseProgress = number | 'completed';
+type PlaylistPosition = { index: number; seconds: number };
+type PlaylistProgress = PlaylistPosition | 'completed';
 
 export function courseProgressKey(path: string, videoId: string) {
   return `courseyt.progress:${path}:${videoId}`;
@@ -20,6 +22,29 @@ export function readCourseProgress(key: string): CourseProgress | undefined {
 export function saveCourseProgress(key: string, progress: CourseProgress) {
   try {
     localStorage.setItem(key, String(progress));
+  } catch {
+    // Playback remains available when storage is restricted.
+  }
+}
+
+export function readPlaylistProgress(key: string): PlaylistProgress | undefined {
+  try {
+    const raw = localStorage.getItem(key);
+    if (!raw) return;
+    if (raw === 'completed') return raw;
+    const value: Partial<PlaylistPosition> | null = JSON.parse(raw);
+    if (value && typeof value.index === 'number' && Number.isSafeInteger(value.index) && value.index >= 0 &&
+      typeof value.seconds === 'number' && Number.isSafeInteger(value.seconds) && value.seconds >= 0) {
+      return { index: value.index, seconds: value.seconds };
+    }
+  } catch {
+    // Ignore unavailable or malformed progress.
+  }
+}
+
+export function savePlaylistProgress(key: string, progress: PlaylistProgress) {
+  try {
+    localStorage.setItem(key, progress === 'completed' ? progress : JSON.stringify(progress));
   } catch {
     // Playback remains available when storage is restricted.
   }
