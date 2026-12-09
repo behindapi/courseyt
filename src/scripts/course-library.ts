@@ -1,5 +1,7 @@
-import { setupCoverEditor } from './course-covers';
-import { builtInCourseId, importedCourseEntry, importedCourseUrl, readImportedCourse, readImportedCourses } from './imported-courses';
+import { importedCardDetails } from './course-card-details';
+import { deleteCourseCover, loadVideoCover, setupCoverEditor } from './course-covers';
+import { deleteCourseMetadata, importDetailsNotice, refreshCourseDetails, YouTubeDetailsError } from './course-metadata';
+import { builtInCourseId, deleteImportedCourse, importedCourseEntry, importedCourseUrl, readImportedCourse, readImportedCourses, type ImportedCourse } from './imported-courses';
 import { setupPlaylistDrag } from './playlist-drag';
 import { readCourseProgress } from './progress';
 import { readUsername } from './username';
@@ -10,10 +12,52 @@ function readLibrary() {
   try {
     const value = JSON.parse(localStorage.getItem(storageKey) ?? '{}');
     const keys = (list: unknown) => Array.isArray(list) ? list.filter((key): key is string => typeof key === 'string') : [];
-    return { order: keys(value?.order), removed: keys(value?.removed) };
+    return { order: keys(value?.order), removed: keys(value?.removed), builtInDeleted: value?.builtInDeleted === true };
   } catch {
-    return { order: [], removed: [] } as { order: string[]; removed: string[] };
+    return { order: [] as string[], removed: [] as string[], builtInDeleted: false };
   }
+}
+
+function renderImportedCard(row: HTMLElement, course: ImportedCourse) {
+  const entry = importedCourseEntry(course);
+  const { topic, summary, meta } = importedCardDetails(course);
+  const link = row.querySelector<HTMLAnchorElement>('[data-imported-course]')!;
+  link.href = entry.path;
+  link.setAttribute('aria-label', `${course.title} ${entry.action}`);
+  row.querySelector('[data-imported-title]')!.textContent = course.title;
+  row.querySelector('[data-imported-topic]')!.textContent = topic;
+  row.querySelector('[data-imported-meta]')!.textContent = meta;
+  row.querySelector('[data-imported-action]')!.textContent = entry.action;
+  const description = row.querySelector<HTMLElement>('[data-imported-summary]')!;
+  description.textContent = summary;
+  description.hidden = !summary;
+  const defaultCover = row.querySelector<HTMLImageElement>('[data-default-imported-cover]')!;
+  void loadVideoCover(defaultCover, course.videos?.[0]?.videoId);
+}
+
+function setupDetailsRefresh(row: HTMLElement, id: string, title: string) {
+  const button = row.querySelector<HTMLButtonElement>('[data-refresh-course-details]')!;
+  const status = row.querySelector<HTMLElement>('[data-details-status]')!;
+  button.setAttribute('aria-label', `Refresh details for ${title}`);
+  button.addEventListener('click', async () => {
+    const course = readImportedCourse(id);
+    if (!course) return;
+    button.disabled = true;
+    status.textContent = 'Loading course details…';
+    try {
+      const result = await refreshCourseDetails(course);
+      renderImportedCard(row, result.course);
+      status.textContent = result.videos.some((video) => video.title || video.duration)
+        ? 'Course details updated.'
+        : 'YouTube returned no video details for this course.';
+    } catch (error) {
+      status.textContent = error instanceof YouTubeDetailsError
+        ? error.message
+        : 'Course details couldn’t be refreshed. Try again.';
+    } finally {
+      button.disabled = false;
+    }
+  });
 }
 
 export function setupCourseLibrary() {
@@ -33,7 +77,9 @@ export function setupCourseLibrary() {
   const credit = document.querySelector<HTMLElement>('#library-playlist-credit')!;
   const profile = document.querySelector<HTMLElement>('#catalog-profile')!;
   const greeting = document.querySelector<HTMLElement>('#greeting')!;
+  const importLink = document.querySelector<HTMLAnchorElement>('.course-import-link')!;
   const records = new Map([[builtInId, { title: builtInTitle, row: builtIn }]]);
+  const deleting = new Set<string>();
   let preferences = readLibrary();
   let visible: string[] = [];
 
@@ -96,7 +142,8 @@ export function setupCourseLibrary() {
   }
 
   function renderOrder() {
-    preferences.order = [...new Set([...preferences.order.filter((id) => records.has(id)), ...records.keys()])];
+    preferences.order = [...new Set([...preferences.order, ...records.keys()])]
+      .filter((id) => records.has(id) && (id !== builtInId || !preferences.builtInDeleted));
     visible = preferences.order.filter((id) => !preferences.removed.includes(id));
     list.replaceChildren(...visible.map((id) => records.get(id)!.row));
     empty.hidden = visible.length > 0;
@@ -109,14 +156,52 @@ export function setupCourseLibrary() {
       const { title, row } = records.get(id)!;
       const item = document.importNode(removedTemplate.content, true);
       const restore = item.querySelector<HTMLButtonElement>('[data-restore-course]')!;
+      const remove = item.querySelector<HTMLButtonElement>('[data-delete-course]')!;
       item.querySelector('[data-removed-title]')!.textContent = title;
       restore.dataset.restoreCourse = id;
       restore.setAttribute('aria-label', `Restore ${title}`);
+      restore.title = 'Restore course';
+      remove.setAttribute('aria-label', `Permanently delete ${title}`);
+      remove.title = 'Permanently delete course';
+      remove.disabled = restore.disabled = deleting.has(id);
       restore.addEventListener('click', () => {
         if (!commit({ ...preferences, removed: preferences.removed.filter((key) => key !== id) })) return;
         renderOrder();
         row.querySelector('a')?.focus();
         status.textContent = `${title} restored to the library.`;
+      });
+      remove.addEventListener('click', async () => {
+        const builtInCourse = id === builtInId;
+        const message = builtInCourse
+          ? `Permanently remove “${title}” from this browser’s library?`
+          : `Permanently delete “${title}” and its saved progress and custom cover from this browser?`;
+        if (!window.confirm(`${message}\n\nThis action cannot be undone.`)) return;
+        if (!builtInCourse) {
+          deleting.add(id);
+          remove.disabled = restore.disabled = true;
+          try {
+            await deleteCourseCover(importedCourseUrl(id));
+            deleteCourseMetadata(id);
+            deleteImportedCourse(id);
+          } catch {
+            status.textContent = 'The course couldn’t be deleted. Try again.';
+            remove.disabled = restore.disabled = false;
+            remove.focus();
+            return;
+          } finally {
+            deleting.delete(id);
+          }
+        }
+        const latest = readLibrary();
+        const saved = commit({
+          order: latest.order.filter((key) => key !== id),
+          removed: latest.removed.filter((key) => key !== id),
+          builtInDeleted: latest.builtInDeleted || builtInCourse,
+        });
+        if (builtInCourse && !saved) return;
+        refresh();
+        (removedList.querySelector<HTMLButtonElement>('[data-restore-course]:enabled') ?? importLink).focus();
+        status.textContent = builtInCourse ? `${title} removed from your library.` : `${title} permanently deleted.`;
       });
       return item;
     }));
@@ -149,8 +234,9 @@ export function setupCourseLibrary() {
     const currentIds = new Set([builtInId, ...imports.map((course) => course.id)]);
     for (const [id, { row }] of records) {
       if (currentIds.has(id)) continue;
-      const image = row.querySelector<HTMLImageElement>('[data-imported-cover]');
-      if (image?.src.startsWith('blob:')) URL.revokeObjectURL(image.src);
+      for (const image of row.querySelectorAll<HTMLImageElement>('[data-imported-cover], [data-default-imported-cover]')) {
+        if (image.src.startsWith('blob:')) URL.revokeObjectURL(image.src);
+      }
       records.delete(id);
     }
     for (const course of imports) {
@@ -163,11 +249,9 @@ export function setupCourseLibrary() {
         record = { row, title: course.title };
         records.set(course.id, record);
         setupControls(row, course.id, course.title, image, importedCourseUrl(course.id));
+        setupDetailsRefresh(row, course.id, course.title);
       }
-      const entry = importedCourseEntry(course);
-      record.row.querySelector<HTMLAnchorElement>('[data-imported-course]')!.href = entry.path;
-      record.row.querySelector('[data-imported-title]')!.textContent = course.title;
-      record.row.querySelector('[data-imported-action]')!.textContent = entry.action;
+      renderImportedCard(record.row, course);
     }
     renderOrder();
   }
@@ -175,6 +259,15 @@ export function setupCourseLibrary() {
   setupControls(builtIn, builtInId, builtInTitle, builtInImage, builtInId);
   setupPlaylistDrag(list, move);
   refresh();
+  try {
+    const notice = sessionStorage.getItem(importDetailsNotice);
+    if (notice) {
+      status.textContent = notice;
+      sessionStorage.removeItem(importDetailsNotice);
+    }
+  } catch {
+    // Library access does not depend on session storage.
+  }
   window.addEventListener('pageshow', (event) => {
     if (event.persisted) refresh();
   });

@@ -1,3 +1,4 @@
+import { playlistIdPattern, videoIdPattern } from '../data/youtube';
 import { courseProgressKey, readCourseProgress, readPlaylistProgress, saveCourseProgress } from './progress';
 
 interface Chapter {
@@ -23,8 +24,6 @@ export type ImportedCourse = CourseSource & {
 const storagePrefix = 'courseyt.import:';
 const importedCoursePath = '/courses/imported/';
 const courseIdPattern = /^[a-f0-9]{24}$/;
-const videoIdPattern = /^[A-Za-z0-9_-]{11}$/;
-const playlistIdPattern = /^[A-Za-z0-9_-]{2,}$/;
 const youtubeHosts = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com', 'music.youtube.com']);
 export const builtInCourseId = '000000000000000000000000';
 export const builtInCoursePath = '/courses/system-design/';
@@ -235,6 +234,17 @@ export function readImportedCourses() {
   return courses.sort((a, b) => a.title.localeCompare(b.title));
 }
 
+export function deleteImportedCourse(id: string) {
+  if (!courseIdPattern.test(id) || id === builtInCourseId) return;
+  const progressPrefix = courseProgressKey(playlistStoragePath(id), '');
+  for (let index = localStorage.length - 1; index >= 0; index--) {
+    const key = localStorage.key(index);
+    if (key?.startsWith(progressPrefix)) localStorage.removeItem(key);
+  }
+  localStorage.removeItem(`courseyt.import-last:${id}`);
+  localStorage.removeItem(storagePrefix + id);
+}
+
 export function saveImportedCourse(title: string, source: CourseSource) {
   const bytes = crypto.getRandomValues(new Uint8Array(12));
   const id = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
@@ -247,7 +257,7 @@ export function cachePlaylistVideos(id: string, playlistId: string, videoIds: st
   const key = storagePrefix + id;
   const course = readCourse(localStorage.getItem(key), id);
   if (course?.kind !== 'playlist' || course.playlistId !== playlistId) return course;
-  if (!videoIds.length || !videoIds.every((videoId) => videoIdPattern.test(videoId))) return course;
+  if (!videoIds.every((videoId) => videoIdPattern.test(videoId))) return course;
 
   const occurrences = new Map<string, number>();
   const videos = videoIds.map((videoId): ImportedVideo => {

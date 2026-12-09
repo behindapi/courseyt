@@ -30,6 +30,7 @@ import { course, posterUrl } from '../../data/course';
           <p id="chapter-help">Enter one timestamp and chapter title per line. Use M:SS or H:MM:SS.</p>
         </div>
         <p id="import-error" class="import-error" role="alert" hidden></p>
+        <p id="import-status" role="status" hidden></p>
         <button class="primary-button" type="submit">Import course <Icon name="arrow" size={17} /></button>
         <noscript><p>Enable JavaScript to save courses in this browser.</p></noscript>
       </form>
@@ -37,6 +38,7 @@ import { course, posterUrl } from '../../data/course';
   </section>
 </Site>
 <script>
+  import { importDetailsNotice, refreshCourseDetails, YouTubeDetailsError } from '../../scripts/course-metadata';
   import { parseChapters, parseCourseLinks, parseYouTubePlaylistId, saveImportedCourse } from '../../scripts/imported-courses';
 
   const form = document.querySelector<HTMLFormElement>('#course-import')!;
@@ -45,6 +47,8 @@ import { course, posterUrl } from '../../data/course';
   const chapterFields = document.querySelector<HTMLElement>('#chapter-fields')!;
   const chaptersInput = document.querySelector<HTMLTextAreaElement>('#course-chapters')!;
   const error = document.querySelector<HTMLElement>('#import-error')!;
+  const status = document.querySelector<HTMLElement>('#import-status')!;
+  const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
 
   function showError(message: string, field?: HTMLElement) {
     error.textContent = message;
@@ -68,8 +72,9 @@ import { course, posterUrl } from '../../data/course';
     }
   });
 
-  form.addEventListener('submit', (event) => {
+  form.addEventListener('submit', async (event) => {
     event.preventDefault();
+    if (submit.disabled) return;
     form.querySelector('[aria-invalid]')?.removeAttribute('aria-invalid');
     const links = parseCourseLinks(videoInput.value);
     if ('error' in links) return showError(links.error, videoInput);
@@ -84,11 +89,29 @@ import { course, posterUrl } from '../../data/course';
       source.videos[0].chapters = parsed.chapters;
     }
 
+    let course: ReturnType<typeof saveImportedCourse>;
     try {
-      saveImportedCourse(title, source);
+      course = saveImportedCourse(title, source);
     } catch {
       showError('The course could not be saved. Check that browser storage is available and try again.');
       return;
+    }
+
+    submit.disabled = true;
+    status.textContent = 'Getting video details from YouTube…';
+    status.hidden = false;
+    try {
+      await refreshCourseDetails(course);
+    } catch (failure) {
+      try {
+        const needsSetup = failure instanceof YouTubeDetailsError && failure.needsSetup;
+        const next = source.kind === 'playlist' ? ' Open the course and select Load videos to see the playlist.' : '';
+        const notice = needsSetup ? `Course saved. Automatic titles and runtimes need a YouTube API key on the server.${next}`
+          : 'Course saved. YouTube details are unavailable right now. Use Refresh details in the course to try again.';
+        sessionStorage.setItem(importDetailsNotice, notice);
+      } catch {
+        // The saved course remains available without session storage.
+      }
     }
     location.assign('/courses/');
   });

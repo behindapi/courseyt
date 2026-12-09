@@ -1,4 +1,9 @@
+import { course as systemDesign, posterUrl } from '../data/course';
+
 const supportedImageTypes = ['image/jpeg', 'image/png', 'image/webp'];
+const videoCoverMaxAge = 30 * 24 * 60 * 60 * 1000;
+const localVideoCovers = new Map<string, string>(systemDesign.lessons.map((lesson) => [lesson.videoId, posterUrl(lesson)]));
+const videoCoverRequests = new WeakMap<HTMLImageElement, object>();
 let database: Promise<IDBDatabase> | undefined;
 
 function openDatabase() {
@@ -28,6 +33,39 @@ function showCover(image: HTMLImageElement, cover?: Blob) {
   image.hidden = !cover;
 }
 
+export async function saveVideoCover(videoId: string, jpeg: string) {
+  try {
+    const bytes = Uint8Array.from(atob(jpeg), (character) => character.charCodeAt(0));
+    const cover = new Blob([bytes], { type: 'image/jpeg' });
+    await useCoverStore('readwrite', (store) => store.put({ cover, fetchedAt: Date.now() }, `video:${videoId}`));
+  } catch {
+    // Course details remain available if the thumbnail could not be stored.
+  }
+}
+
+export async function loadVideoCover(image: HTMLImageElement, videoId?: string) {
+  if (image.dataset.videoId !== videoId) showCover(image);
+  image.dataset.videoId = videoId ?? '';
+  if (!videoId) return;
+
+  const request = {};
+  videoCoverRequests.set(image, request);
+  let cover: Blob | undefined;
+  try {
+    const cached = await useCoverStore('readonly', (store) => store.get(`video:${videoId}`));
+    if (cached?.cover instanceof Blob && Date.now() - cached.fetchedAt < videoCoverMaxAge) cover = cached.cover;
+  } catch {
+    // A bundled thumbnail can still be used if browser storage is unavailable.
+  }
+  if (image.dataset.videoId !== videoId || videoCoverRequests.get(image) !== request) return;
+  showCover(image, cover);
+  const bundled = localVideoCovers.get(videoId);
+  if (!cover && bundled) {
+    image.src = bundled;
+    image.hidden = false;
+  }
+}
+
 export async function loadCourseCover(image: HTMLImageElement, key: string) {
   try {
     const value = await useCoverStore('readonly', (store) => store.get(key));
@@ -37,6 +75,10 @@ export async function loadCourseCover(image: HTMLImageElement, key: string) {
   } catch {
     return false;
   }
+}
+
+export async function deleteCourseCover(key: string) {
+  await useCoverStore('readwrite', (store) => store.delete(key));
 }
 
 async function resizeCover(file: File) {
@@ -97,7 +139,7 @@ export async function setupCoverEditor(editor: HTMLElement, image: HTMLImageElem
   reset.addEventListener('click', async () => {
     change.disabled = reset.disabled = true;
     try {
-      await useCoverStore('readwrite', (store) => store.delete(key));
+      await deleteCourseCover(key);
       showCover(image);
       reset.hidden = true;
       status.textContent = 'Default cover restored.';

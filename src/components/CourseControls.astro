@@ -1,9 +1,17 @@
 ---
 import CoverEditor from './CoverEditor.astro';
 import Icon from './Icon.astro';
+
+interface Props {
+  refreshDetails?: boolean;
+}
+
+const { refreshDetails = false } = Astro.props;
 ---
 <div class="course-card-controls" data-course-controls hidden>
   <button class="icon-button playlist-drag-handle" type="button" data-drag-handle aria-keyshortcuts="ArrowUp ArrowDown" aria-describedby="course-order-help"><Icon name="grip" size={18} /></button>
+  {refreshDetails && <button class="nav-link" type="button" data-refresh-course-details>Refresh details</button>}
   <CoverEditor />
   <button class="icon-button playlist-remove" type="button" data-remove-course><Icon name="trash" size={18} /></button>
+  {refreshDetails && <p class="player-status course-details-status" data-details-status role="status"></p>}
 </div>

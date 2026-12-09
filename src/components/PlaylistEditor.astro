@@ -2,7 +2,10 @@
 import Icon from './Icon.astro';
 ---
 <section class="chapter-panel playlist-editor" id="playlist-editor" aria-labelledby="playlist-editor-title" hidden>
-  <h2 id="playlist-editor-title"><Icon name="chapters" size={19} /> Course videos</h2>
+  <div class="playlist-editor-heading">
+    <h2 id="playlist-editor-title"><Icon name="chapters" size={19} /> Course videos</h2>
+    <button class="nav-link playlist-refresh" id="refresh-video-details" type="button" hidden>Refresh details</button>
+  </div>
   <div id="playlist-load" hidden>
     <p class="collection-hint">Load the video list from YouTube to start editing.</p>
     <button class="primary-button" id="load-videos" type="button">Load videos</button>
@@ -18,7 +21,11 @@ import Icon from './Icon.astro';
         <button class="icon-button playlist-drag-handle" type="button" data-drag-handle aria-describedby="reorder-hint"><Icon name="grip" size={18} /></button>
         <div class="playlist-video-info">
           <button class="playlist-video-select" type="button" data-select-video></button>
-          <a class="playlist-video-source" data-source-link target="_blank" rel="noopener"></a>
+          <div class="playlist-video-meta">
+            <a class="playlist-video-source" data-source-link target="_blank" rel="noopener">YouTube <Icon name="external" size={12} /></a>
+            <time class="playlist-video-duration" data-video-duration hidden></time>
+          </div>
+          <span class="playlist-video-status" data-video-status hidden></span>
         </div>
         <button class="icon-button playlist-remove" data-remove-video type="button"><Icon name="trash" size={18} /></button>
       </li>

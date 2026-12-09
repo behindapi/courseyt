@@ -15,6 +15,7 @@ const hours = Math.round(course.lessons.reduce((total, lesson) => total + lesson
 ---
 <Site page="catalog" title="Courses — courseyt" description={course.description}
   image={course.cover.src}>
+  <link slot="head" rel="stylesheet" href="/assets/moments/cursor-spotlight/moment.css" />
   <section class="hero content-hero" data-enter aria-labelledby="catalog-title">
     <div class="wrap content-inner">
       <div class="page-intro">
@@ -56,18 +57,31 @@ const hours = Math.round(course.lessons.reduce((total, lesson) => total + lesson
         <template id="removed-course">
           <li class="removed-course">
             <span data-removed-title></span>
-            <button class="nav-link" type="button" data-restore-course>Restore</button>
+            <div class="removed-course-actions">
+              <button class="icon-button playlist-remove" type="button" data-delete-course><Icon name="trash" size={18} /></button>
+              <button class="icon-button" type="button" data-restore-course><Icon name="restore" size={18} /></button>
+            </div>
           </li>
         </template>
       </section>
       <template id="imported-course-card">
         <li class="course-record">
-          <a class="imported-course" data-imported-course>
-            <img alt="" class="imported-course-cover" data-imported-cover hidden />
-            <span data-imported-title></span>
-            <span class="imported-course-action"><span data-imported-action></span> <Icon name="arrow" size={17} /></span>
+          <a class="course-card app-frame mo-cs" data-imported-course>
+            <span class="mo-cs__light" aria-hidden="true"></span>
+            <div class="card-image imported-card-image">
+              <Icon name="chapters" size={48} />
+              <img alt="" class="poster" data-default-imported-cover loading="lazy" decoding="async" hidden />
+              <img alt="" class="poster" data-imported-cover hidden />
+            </div>
+            <div class="card-copy">
+              <p class="eyebrow" data-imported-topic></p>
+              <h2 data-imported-title></h2>
+              <p data-imported-summary hidden></p>
+              <p class="card-meta" data-imported-meta></p>
+              <span class="card-action"><span data-imported-action></span> <Icon name="arrow" size={19} /></span>
+            </div>
           </a>
-          <CourseControls />
+          <CourseControls refreshDetails />
         </li>
       </template>
     </div>
