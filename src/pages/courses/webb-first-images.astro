@@ -1,0 +1,56 @@
+---
+import Credit from '../../components/Credit.astro';
+import Site from '../../layouts/Site.astro';
+import Icon from '../../components/Icon.astro';
+import Poster from '../../components/Poster.astro';
+import { course, watchUrl } from '../../data/course';
+---
+<Site page="lesson" title={`${course.title} — courseyt`} description={course.description}>
+  <section class="hero content-hero" data-enter aria-labelledby="lesson-title">
+    <div class="wrap content-inner">
+      <div class="page-intro lesson-intro">
+        <a class="back-link" href="/courses/"><Icon name="back" size={17} /> All courses</a>
+        <h1 id="lesson-title">{course.title}<span class="title-dot">.</span></h1>
+        <p>{course.description}</p>
+      </div>
+      <div class="lesson-grid" data-lesson data-video={course.videoId} data-video-title={course.title}>
+        <div class="lesson-video">
+          <div class="player app-frame" data-player>
+            <div class="player-poster" data-poster>
+              <Poster priority />
+              <button class="play-button" type="button" data-play>
+                <Icon name="play" size={24} /> Play video
+              </button>
+            </div>
+          </div>
+          <div class="video-details">
+            <p>Video by {course.creator}</p>
+            <a class="external-link" data-watch href={watchUrl()} target="_blank" rel="noopener">Watch on YouTube <Icon name="external" size={17} /></a>
+          </div>
+          <p class="player-status" role="status" data-status></p>
+        </div>
+        <aside class="chapter-panel" data-moment="cursor-spotlight" aria-labelledby="chapters-title">
+          <h2 id="chapters-title"><Icon name="chapters" size={19} /> Chapters</h2>
+          <ol>
+            {course.chapters.map((chapter, index) => (
+              <li>
+                <button class="chapter" type="button" data-chapter={chapter.seconds}
+                  aria-current={index === 0 ? 'true' : undefined}>
+                  <span class="chapter-number">{String(index + 1).padStart(2, '0')}</span>
+                  <span>{chapter.title}</span>
+                  <time>{chapter.time}</time>
+                </button>
+              </li>
+            ))}
+          </ol>
+        </aside>
+      </div>
+      <Credit />
+    </div>
+  </section>
+</Site>
+<script>
+  import { setupLesson } from '../../scripts/lesson';
+  const lesson = document.querySelector<HTMLElement>('[data-lesson]');
+  if (lesson) setupLesson(lesson);
+</script>

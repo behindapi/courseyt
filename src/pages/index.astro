@@ -1,0 +1,91 @@
+---
+import Credit from '../components/Credit.astro';
+import '../styles/welcome.css';
+import Site from '../layouts/Site.astro';
+import Icon from '../components/Icon.astro';
+import Poster from '../components/Poster.astro';
+import { course } from '../data/course';
+---
+<Site page="welcome" title="courseyt — YouTube courses" description="Learn from YouTube videos organized into chapters.">
+  <script slot="head" is:inline>
+    try {
+      if (localStorage.getItem('courseyt.username')?.trim()) location.replace('/courses/');
+    } catch {
+      // The public catalog remains available when storage is restricted.
+    }
+  </script>
+  <section class="hero welcome-hero" data-enter aria-labelledby="welcome-title">
+    <div class="nightscape" aria-hidden="true">
+      <div class="night-sky"></div>
+      <div class="night-moon"></div>
+      <div class="night-horizon">
+        <div class="ridge ridge-distant"></div>
+        <div class="ridge ridge-near"></div>
+        <div class="ridge ridge-shore"></div>
+      </div>
+    </div>
+    <div class="wrap welcome-inner">
+      <div class="welcome-copy hero-text">
+        <h1 id="welcome-title">YouTube courses<br /><em>at your own pace.</em></h1>
+        <p>Start with a 2-chapter course and jump straight to the part you want to watch.</p>
+        <form id="welcome-form" class="welcome-form">
+          <label for="username">Username</label>
+          <div class="form-row">
+            <input id="username" type="text" autocomplete="nickname" maxlength="40" aria-describedby="username-error" required />
+            <button class="primary-button" type="submit">Open courses <Icon name="arrow" size={17} /></button>
+          </div>
+          <p id="username-error" class="field-error" role="status" hidden></p>
+          <noscript><a href="/courses/">Open the course catalog</a></noscript>
+        </form>
+        <p class="product-credit">A <a href="https://github.com/behindapi">behindapi</a> product</p>
+      </div>
+      <div class="course-preview" id="course-preview" role="region" aria-labelledby="course-preview-title" tabindex="-1">
+        <div class="preview-ground" data-moment="cursor-spotlight">
+          <div class="preview-frame app-frame">
+            <div class="preview-bar"><span id="course-preview-title"><Icon name="chapters" size={16} /> Course preview</span><span>{course.creator}</span></div>
+            <div class="preview-grid">
+              <div class="preview-poster">
+                <Poster priority />
+                <span class="preview-play"><Icon name="play" size={24} /></span>
+              </div>
+              <div class="preview-chapters">
+                <p>{course.title}</p>
+                {course.chapters.map((chapter) => <div><span>{chapter.title}</span><time>{chapter.time}</time></div>)}
+              </div>
+            </div>
+          </div>
+        </div>
+        <Credit />
+      </div>
+    </div>
+  </section>
+</Site>
+
+<script>
+  import { saveUsername } from '../scripts/username';
+
+  const form = document.querySelector<HTMLFormElement>('#welcome-form')!;
+  const input = document.querySelector<HTMLInputElement>('#username')!;
+  const error = document.querySelector<HTMLParagraphElement>('#username-error')!;
+
+  input.addEventListener('input', () => {
+    input.removeAttribute('aria-invalid');
+    error.hidden = true;
+  });
+
+  form.addEventListener('submit', (event) => {
+    event.preventDefault();
+    const username = input.value.trim();
+
+    if (!username) {
+      input.setAttribute('aria-invalid', 'true');
+      error.textContent = 'Enter a username.';
+      error.hidden = false;
+      input.focus();
+      return;
+    }
+
+    saveUsername(username);
+    location.assign('/courses/');
+  });
+</script>

@@ -1,0 +1,57 @@
+---
+import Icon from '../components/Icon.astro';
+import '../styles/site.css';
+
+interface Props {
+  title: string;
+  description: string;
+  page: 'welcome' | 'catalog' | 'lesson';
+}
+
+const { title, description, page } = Astro.props;
+---
+<!doctype html>
+<html lang="en" data-type="software" data-radius="soft" data-buttons="solid" data-motion="quiet">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="page-type" content="software" />
+    <meta name="site-kind" content="software" />
+    <meta name="theme-color" content="#101916" />
+    <meta name="description" content={description} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta property="og:image" content="/images/webb-1280.webp" />
+    <link rel="icon" href="/mark.svg" type="image/svg+xml" />
+    <link rel="preload" href="/fonts/epilogue-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <title>{title}</title>
+    <link rel="stylesheet" href="/assets/motion/motion.css" />
+    <script is:inline>document.documentElement.classList.add('m-enter', 'm-enter-done');</script>
+    <script is:inline type="module" src="/assets/moments/moments.js"></script>
+    <slot name="head" />
+  </head>
+  <body class={page}>
+    <header class="nav site-header">
+      <a href="#main" class="skip-link">Skip to content</a>
+      <div class="wrap header-inner">
+        <a class="wordmark" href={page === 'welcome' ? '/' : '/courses/'} aria-label="courseyt home">
+          <span class="brand-icon"><Icon name="mark" size={21} /></span>
+          <span>course<span class="wordmark-accent">yt</span></span>
+        </a>
+        <nav aria-label="Main navigation">
+          {page === 'welcome' ? (
+            <>
+              <a class="nav-link preview-link" href="#course-preview">Course preview</a>
+              <a class="primary-button nav-action" href="#username">Start learning</a>
+            </>
+          ) : (
+            <a class="nav-link" href="/courses/" aria-current={page === 'catalog' ? 'page' : undefined}>Courses</a>
+          )}
+        </nav>
+      </div>
+    </header>
+    <main id="main" tabindex="-1"><slot /></main>
+  </body>
+</html>

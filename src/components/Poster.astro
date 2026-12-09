@@ -1,0 +1,8 @@
+---
+interface Props { priority?: boolean }
+const { priority = false } = Astro.props;
+---
+<img class="poster" src="/images/webb-640.webp" srcset="/images/webb-640.webp 640w, /images/webb-1280.webp 1280w"
+  sizes="(max-width: 700px) calc(100vw - 48px), (max-width: 1000px) 65vw, 780px"
+  width="1280" height="720" alt="Orange clouds and blue stars in the Carina Nebula"
+  fetchpriority={priority ? 'high' : 'auto'} decoding="async" />

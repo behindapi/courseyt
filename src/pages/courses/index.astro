@@ -1,0 +1,39 @@
+---
+import Credit from '../../components/Credit.astro';
+import Site from '../../layouts/Site.astro';
+import Icon from '../../components/Icon.astro';
+import Poster from '../../components/Poster.astro';
+import { course } from '../../data/course';
+---
+<Site page="catalog" title="Courses — courseyt" description="Browse the courseyt library and start a course.">
+  <section class="hero content-hero" data-enter aria-labelledby="catalog-title">
+    <div class="wrap content-inner">
+      <div class="page-intro">
+        <p class="eyebrow" id="greeting" hidden></p>
+        <h1 id="catalog-title">Course library<span class="title-dot">.</span></h1>
+        <p>Pick a course and jump to any chapter.</p>
+      </div>
+      <a class="course-card app-frame" href={course.path} data-moment="cursor-spotlight">
+        <div class="card-image"><Poster priority /></div>
+        <div class="card-copy">
+          <p class="eyebrow">{course.topic}</p>
+          <h2>{course.title}</h2>
+          <p>{course.description}</p>
+          <p class="card-meta">{course.creator} <span aria-hidden="true">·</span> {course.chapters.length} chapters</p>
+          <span class="card-action">Open course <Icon name="arrow" size={19} /></span>
+        </div>
+      </a>
+      <Credit />
+    </div>
+  </section>
+</Site>
+<script>
+  import { readUsername } from '../../scripts/username';
+
+  const username = readUsername();
+  const greeting = document.querySelector<HTMLParagraphElement>('#greeting')!;
+  if (username) {
+    greeting.textContent = `Welcome, ${username}`;
+    greeting.hidden = false;
+  }
+</script>
