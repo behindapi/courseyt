@@ -1,0 +1,86 @@
+---
+import Credit from '../../../components/Credit.astro';
+import Site from '../../../layouts/Site.astro';
+import Icon from '../../../components/Icon.astro';
+import Poster from '../../../components/Poster.astro';
+import { course, formatDuration, lessonPath, posterUrl, watchUrl } from '../../../data/course';
+import { courseProgressKey } from '../../../scripts/progress';
+
+export function getStaticPaths() {
+  return course.lessons.map((lesson, index) => ({
+    params: { lesson: lesson.slug },
+    props: { lesson, index },
+  }));
+}
+
+const { lesson, index } = Astro.props;
+const nextLesson = course.lessons[index + 1];
+---
+<Site page="lesson" title={`${lesson.title} — courseyt`} description={lesson.description} image={posterUrl(lesson)}>
+  <section class="hero content-hero" data-enter aria-labelledby="lesson-title">
+    <div class="wrap content-inner">
+      <div class="page-intro lesson-intro">
+        <a class="back-link" href="/courses/"><Icon name="back" size={17} /> All courses</a>
+        <p class="eyebrow">Lesson {index + 1} of {course.lessons.length}</p>
+        <h1 id="lesson-title">{lesson.title}<span class="title-dot">.</span></h1>
+        <p>{lesson.description}</p>
+      </div>
+      <div class="lesson-grid" data-lesson data-video={lesson.videoId} data-video-title={lesson.title}
+        data-course-progress={courseProgressKey(course.path, lesson.videoId)}>
+        <div class="lesson-video">
+          <div class="player app-frame" data-player>
+            <div class="player-poster" data-poster>
+              <Poster lesson={lesson} priority />
+              <button class="play-button" type="button" data-play>
+                <Icon name="play" size={24} /> <span data-play-label>Play video</span>
+              </button>
+            </div>
+          </div>
+          <div class="video-details">
+            <p>Video by {lesson.creator}</p>
+            <a class="external-link" data-watch href={watchUrl(lesson)} target="_blank" rel="noopener">Watch on YouTube <Icon name="external" size={17} /></a>
+          </div>
+          <p class="player-status" role="status" data-status></p>
+          {nextLesson && <a class="nav-link" href={lessonPath(nextLesson)}>Next lesson <Icon name="arrow" size={17} /></a>}
+        </div>
+        <div class="lesson-sidebar">
+          <nav class="chapter-panel" aria-labelledby="lessons-title">
+            <h2 id="lessons-title"><Icon name="chapters" size={19} /> Course lessons</h2>
+            <ol>
+              {course.lessons.map((item, itemIndex) => (
+                <li>
+                  <a class="chapter" href={lessonPath(item)} aria-current={itemIndex === index ? 'page' : undefined}>
+                    <span class="chapter-number" aria-hidden="true">{String(itemIndex + 1).padStart(2, '0')}</span>
+                    <span>{item.title}</span>
+                    <time datetime={`PT${item.duration}S`}>{formatDuration(item.duration)}</time>
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </nav>
+          <section class="chapter-panel" aria-labelledby="chapters-title">
+            <h2 id="chapters-title"><Icon name="chapters" size={19} /> Chapters in this lesson</h2>
+            <ol>
+              {lesson.chapters.map((chapter, chapterIndex) => (
+                <li>
+                  <button class="chapter" type="button" data-chapter={chapter.seconds}
+                    aria-current={chapterIndex === 0 ? 'true' : undefined}>
+                    <span class="chapter-number" aria-hidden="true">{String(chapterIndex + 1).padStart(2, '0')}</span>
+                    <span>{chapter.title}</span>
+                    <time datetime={`PT${chapter.seconds}S`}>{formatDuration(chapter.seconds)}</time>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </section>
+        </div>
+      </div>
+      <Credit />
+    </div>
+  </section>
+</Site>
+<script>
+  import { setupLesson } from '../../../scripts/lesson';
+  const lesson = document.querySelector<HTMLElement>('[data-lesson]');
+  if (lesson) setupLesson(lesson);
+</script>

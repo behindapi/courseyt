@@ -1,14 +1,14 @@
 ---
-import Icon from '../components/Icon.astro';
 import '../styles/site.css';
 
 interface Props {
   title: string;
   description: string;
+  image: string;
   page: 'welcome' | 'catalog' | 'lesson';
 }
 
-const { title, description, page } = Astro.props;
+const { title, description, image, page } = Astro.props;
 ---
 <!doctype html>
 <html lang="en" data-type="software" data-radius="soft" data-buttons="solid" data-motion="quiet">
@@ -17,13 +17,13 @@ const { title, description, page } = Astro.props;
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="page-type" content="software" />
     <meta name="site-kind" content="software" />
-    <meta name="theme-color" content="#101916" />
+    <meta name="theme-color" content="#160f15" />
     <meta name="description" content={description} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
-    <meta property="og:image" content="/images/webb-1280.webp" />
+    <meta property="og:image" content={image} />
     <link rel="icon" href="/mark.svg" type="image/svg+xml" />
     <link rel="preload" href="/fonts/epilogue-latin.woff2" as="font" type="font/woff2" crossorigin />
     <title>{title}</title>
@@ -37,7 +37,7 @@ const { title, description, page } = Astro.props;
       <a href="#main" class="skip-link">Skip to content</a>
       <div class="wrap header-inner">
         <a class="wordmark" href={page === 'welcome' ? '/' : '/courses/'} aria-label="courseyt home">
-          <span class="brand-icon"><Icon name="mark" size={21} /></span>
+          <img class="brand-icon" src="/mark.svg" alt="" width="26" height="26" />
           <span>course<span class="wordmark-accent">yt</span></span>
         </a>
         <nav aria-label="Main navigation">

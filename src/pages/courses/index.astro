@@ -3,24 +3,38 @@ import Credit from '../../components/Credit.astro';
 import Site from '../../layouts/Site.astro';
 import Icon from '../../components/Icon.astro';
 import Poster from '../../components/Poster.astro';
-import { course } from '../../data/course';
+import { course, lessonPath, posterUrl } from '../../data/course';
+import { courseProgressKey } from '../../scripts/progress';
+
+const lessons = course.lessons.map((lesson) => ({
+  path: lessonPath(lesson),
+  progressKey: courseProgressKey(course.path, lesson.videoId),
+}));
+const hours = Math.round(course.lessons.reduce((total, lesson) => total + lesson.duration, 0) / 3600);
 ---
-<Site page="catalog" title="Courses — courseyt" description="Browse the courseyt library and start a course.">
+<Site page="catalog" title="Courses — courseyt" description={course.description}
+  image={posterUrl(course.lessons[0])}>
   <section class="hero content-hero" data-enter aria-labelledby="catalog-title">
     <div class="wrap content-inner">
       <div class="page-intro">
-        <p class="eyebrow" id="greeting" hidden></p>
+        <p class="eyebrow catalog-profile" id="catalog-profile" hidden>
+          <span id="greeting"></span>
+          <a class="nav-link" href="/?edit=username" aria-label="Edit username" title="Edit username">
+            <Icon name="edit" size={17} />
+          </a>
+        </p>
         <h1 id="catalog-title">Course library<span class="title-dot">.</span></h1>
-        <p>Pick a course and jump to any chapter.</p>
+        <p>Work through five lessons or jump straight to the topic you want to practice.</p>
       </div>
-      <a class="course-card app-frame" href={course.path} data-moment="cursor-spotlight">
-        <div class="card-image"><Poster priority /></div>
+      <a class="course-card app-frame" href={course.path} data-moment="cursor-spotlight"
+        data-course-lessons={JSON.stringify(lessons)}>
+        <div class="card-image"><Poster lesson={course.lessons[0]} priority /></div>
         <div class="card-copy">
           <p class="eyebrow">{course.topic}</p>
           <h2>{course.title}</h2>
           <p>{course.description}</p>
-          <p class="card-meta">{course.creator} <span aria-hidden="true">·</span> {course.chapters.length} chapters</p>
-          <span class="card-action">Open course <Icon name="arrow" size={19} /></span>
+          <p class="card-meta">{lessons.length} lessons <span aria-hidden="true">·</span> About {hours} hours<span data-course-status hidden> <span aria-hidden="true">·</span> <span data-completed></span></span></p>
+          <span class="card-action"><span data-course-action>Open course</span> <Icon name="arrow" size={19} /></span>
         </div>
       </a>
       <Credit />
@@ -28,12 +42,35 @@ import { course } from '../../data/course';
   </section>
 </Site>
 <script>
+  import { readCourseProgress } from '../../scripts/progress';
   import { readUsername } from '../../scripts/username';
 
-  const username = readUsername();
-  const greeting = document.querySelector<HTMLParagraphElement>('#greeting')!;
-  if (username) {
-    greeting.textContent = `Welcome, ${username}`;
-    greeting.hidden = false;
+  const profile = document.querySelector<HTMLElement>('#catalog-profile')!;
+  const greeting = document.querySelector<HTMLElement>('#greeting')!;
+
+  function renderCatalog() {
+    const username = readUsername();
+    profile.hidden = !username;
+    greeting.textContent = username ? `Welcome, ${username}` : '';
+
+    for (const card of document.querySelectorAll<HTMLAnchorElement>('[data-course-lessons]')) {
+      const lessons: { path: string; progressKey: string }[] = JSON.parse(card.dataset.courseLessons!);
+      const progress = lessons.map((lesson) => ({ ...lesson, progress: readCourseProgress(lesson.progressKey) }));
+      const completedCount = progress.filter((lesson) => lesson.progress === 'completed').length;
+      const allComplete = completedCount === lessons.length;
+      const inProgress = progress.find((lesson) => typeof lesson.progress === 'number' && lesson.progress > 0);
+      const nextLesson = inProgress ?? progress.find((lesson) => lesson.progress !== 'completed');
+      const courseStatus = card.querySelector<HTMLElement>('[data-course-status]')!;
+      const completed = card.querySelector<HTMLElement>('[data-completed]')!;
+      const action = card.querySelector<HTMLElement>('[data-course-action]')!;
+
+      card.href = nextLesson?.path ?? lessons[0].path;
+      courseStatus.hidden = completedCount === 0;
+      completed.textContent = allComplete ? 'Completed' : `${completedCount} of ${lessons.length} completed`;
+      action.textContent = allComplete ? 'Replay course' : completedCount || inProgress ? 'Continue course' : 'Open course';
+    }
   }
+
+  renderCatalog();
+  window.addEventListener('pageshow', renderCatalog);
 </script>

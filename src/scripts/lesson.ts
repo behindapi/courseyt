@@ -1,4 +1,7 @@
+import { readCourseProgress, saveCourseProgress } from './progress';
+
 interface YouTubePlayer {
+  getCurrentTime(): number;
   seekTo(seconds: number, allowSeekAhead: boolean): void;
   destroy(): void;
 }
@@ -22,6 +25,8 @@ declare global {
 }
 
 const youtubeOrigin = 'https://www.youtube.com';
+const playerState = { ended: 0, playing: 1, paused: 2 } as const;
+const progressIntervalMs = 5000;
 
 function loadYouTubeAPI(signal: AbortSignal): Promise<YouTubeAPI> {
   return new Promise((resolve, reject) => {
@@ -61,15 +66,56 @@ export function setupLesson(lesson: HTMLElement) {
   const frame = lesson.querySelector<HTMLElement>('[data-player]')!;
   const poster = lesson.querySelector<HTMLElement>('[data-poster]')!;
   const play = lesson.querySelector<HTMLButtonElement>('[data-play]')!;
+  const playLabel = play.querySelector<HTMLElement>('[data-play-label]')!;
   const status = lesson.querySelector<HTMLElement>('[data-status]')!;
   const watch = lesson.querySelector<HTMLAnchorElement>('[data-watch]')!;
   const chapters = lesson.querySelectorAll<HTMLButtonElement>('[data-chapter]');
   const source = new URL(watch.href);
+  const progressKey = lesson.dataset.courseProgress!;
+  let lastSaved = readCourseProgress(progressKey);
 
   let selectedTime = 0;
   let player: YouTubePlayer | undefined;
   let loading = false;
   let warmed = false;
+  let hasPlayed = false;
+  let progressTimer: number | undefined;
+
+  function selectStart(seconds: number) {
+    selectedTime = seconds;
+    let currentChapter: HTMLButtonElement | undefined;
+    for (const chapter of chapters) {
+      chapter.removeAttribute('aria-current');
+      if (Number(chapter.dataset.chapter) <= seconds) currentChapter = chapter;
+    }
+    currentChapter?.setAttribute('aria-current', 'true');
+
+    if (seconds) source.searchParams.set('t', `${seconds}s`);
+    else source.searchParams.delete('t');
+    watch.href = source.href;
+  }
+
+  function rememberProgress() {
+    if (!hasPlayed || !player) return;
+    const seconds = Math.floor(player.getCurrentTime());
+    if (!Number.isSafeInteger(seconds) || seconds < 0 || seconds === lastSaved) return;
+    saveCourseProgress(progressKey, seconds);
+    lastSaved = seconds;
+  }
+
+  if (lastSaved === 'completed') {
+    playLabel.textContent = 'Replay video';
+  } else if (lastSaved) {
+    selectStart(lastSaved);
+    const minutes = Math.floor(lastSaved / 60);
+    const seconds = String(lastSaved % 60).padStart(2, '0');
+    playLabel.textContent = `Resume from ${minutes}:${seconds}`;
+  }
+
+  window.addEventListener('pagehide', rememberProgress);
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) rememberProgress();
+  });
 
   function warmConnection() {
     if (warmed) return;
@@ -85,13 +131,8 @@ export function setupLesson(lesson: HTMLElement) {
 
   for (const chapter of chapters) {
     chapter.addEventListener('click', () => {
-      selectedTime = Number(chapter.dataset.chapter);
-      for (const button of chapters) button.removeAttribute('aria-current');
-      chapter.setAttribute('aria-current', 'true');
-
-      if (selectedTime) source.searchParams.set('t', `${selectedTime}s`);
-      else source.searchParams.delete('t');
-      watch.href = source.href;
+      selectStart(Number(chapter.dataset.chapter));
+      playLabel.textContent = 'Play video';
       player?.seekTo(selectedTime, true);
     });
   }
@@ -132,6 +173,8 @@ export function setupLesson(lesson: HTMLElement) {
       failed = true;
       const hadFocus = document.activeElement === iframe;
       clearTimeout(timeout);
+      window.clearInterval(progressTimer);
+      hasPlayed = false;
       controller.abort();
       instance?.destroy();
       iframe.remove();
@@ -165,9 +208,22 @@ export function setupLesson(lesson: HTMLElement) {
             if (selectedTime !== start) player.seekTo(selectedTime, true);
           },
           onStateChange(event) {
-            if (event.data === 1 && !failed && !performance.getEntriesByName('courseyt-click-to-playing').length) {
-              performance.measure('courseyt-click-to-playing', { start: startMark.startTime, end: performance.now() });
-              status.textContent = '';
+            if (failed) return;
+            window.clearInterval(progressTimer);
+
+            if (event.data === playerState.playing) {
+              hasPlayed = true;
+              progressTimer = window.setInterval(rememberProgress, progressIntervalMs);
+              if (!performance.getEntriesByName('courseyt-click-to-playing').length) {
+                performance.measure('courseyt-click-to-playing', { start: startMark.startTime, end: performance.now() });
+                status.textContent = '';
+              }
+            } else if (event.data === playerState.paused) {
+              rememberProgress();
+            } else if (event.data === playerState.ended && hasPlayed) {
+              hasPlayed = false;
+              saveCourseProgress(progressKey, 'completed');
+              lastSaved = 'completed';
             }
           },
           onAutoplayBlocked() {
