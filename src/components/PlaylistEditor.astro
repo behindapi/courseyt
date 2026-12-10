@@ -4,7 +4,9 @@ import Icon from './Icon.astro';
 <section class="chapter-panel playlist-editor" id="playlist-editor" aria-labelledby="playlist-editor-title" hidden>
   <div class="playlist-editor-heading">
     <h2 id="playlist-editor-title"><Icon name="chapters" size={19} /> Course videos</h2>
-    <button class="nav-link playlist-refresh" id="refresh-video-details" type="button" hidden>Refresh details</button>
+    <button class="icon-button" id="refresh-video-details" type="button" aria-label="Refresh details" title="Refresh details" hidden>
+      <Icon name="reload" size={18} />
+    </button>
   </div>
   <div id="playlist-load" hidden>
     <p class="collection-hint">Load the video list from YouTube to start editing.</p>
@@ -13,7 +15,7 @@ import Icon from './Icon.astro';
   </div>
   <div id="playlist-videos" hidden>
     <p class="collection-hint" id="playlist-empty" hidden>Add links below to start your playlist.</p>
-    <p class="collection-hint" id="reorder-hint">Drag a handle or use its arrow keys to reorder videos.</p>
+    <p class="collection-hint" id="reorder-hint">Drag a handle or use its arrow keys to<br /> reorder&nbsp;videos.</p>
     <ol></ol>
     <button class="nav-link" id="undo-removal" type="button" hidden>Undo removal</button>
     <template id="playlist-edit-row">

@@ -154,7 +154,7 @@ export function setupCourseLibrary() {
 
     controls.hidden = false;
     handle.hidden = changeCover.hidden = remove.hidden = false;
-    bindCoverPicker(changeCover, image, coverKey, coverStatus);
+    return bindCoverPicker(changeCover, image, coverKey, coverStatus);
   }
 
   function renderOrder() {
@@ -270,7 +270,7 @@ export function setupCourseLibrary() {
     renderOrder();
   }
 
-  setupControls(builtIn, builtInId, builtInTitle, builtInImage, builtInId);
+  const refreshBuiltInCover = setupControls(builtIn, builtInId, builtInTitle, builtInImage, builtInId);
   setupPlaylistDrag(list, move);
   refresh();
   try {
@@ -304,5 +304,10 @@ export function setupCourseLibrary() {
     });
   }
 
-  return { activeCourses, refresh };
+  function refreshAfterBackup() {
+    refresh();
+    void refreshBuiltInCover();
+  }
+
+  return { activeCourses, refresh, refreshAfterBackup };
 }

@@ -2,6 +2,7 @@
 import '../styles/welcome.css';
 import Site from '../layouts/Site.astro';
 import Icon from '../components/Icon.astro';
+import { maxUsernameLength } from '../scripts/username';
 ---
 <Site page="welcome" title="courseyt — YouTube courses" description="Learn from YouTube videos organized into chapters."
   image="/images/webb-1280.webp">
@@ -31,7 +32,7 @@ import Icon from '../components/Icon.astro';
         <form id="welcome-form" class="welcome-form">
           <label for="username">Username</label>
           <div class="form-row">
-            <input id="username" type="text" autocomplete="nickname" maxlength="40" aria-describedby="username-error" required />
+            <input id="username" type="text" autocomplete="nickname" maxlength={maxUsernameLength} aria-describedby="username-error" required />
             <button class="primary-button" type="submit"><span data-submit-label>Open courses</span> <Icon name="arrow" size={17} /></button>
           </div>
           <p id="username-error" class="field-error" role="status" hidden></p>

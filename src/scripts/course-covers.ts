@@ -1,7 +1,9 @@
 import { course as systemDesign, posterUrl } from '../data/course';
 import { coverPresets, coverPresetUrl, type CoverPresetId } from '../data/cover-presets';
 
-type CourseCover = Blob | { preset: CoverPresetId };
+export type CourseCover = Blob | { preset: CoverPresetId };
+export const coverImageWidth = 960;
+export const coverImageHeight = 540;
 
 const supportedImageTypes = ['image/jpeg', 'image/png', 'image/webp'];
 const videoCoverMaxAge = 30 * 24 * 60 * 60 * 1000;
@@ -69,12 +71,16 @@ export async function loadVideoCover(image: HTMLImageElement, videoId?: string) 
   }
 }
 
-async function readCourseCover(key: string): Promise<CourseCover | undefined> {
+export async function readStoredCourseCover(key: string): Promise<CourseCover | undefined> {
+  const value = await useCoverStore('readonly', (store) => store.get(key));
+  if (value instanceof Blob) return value;
+  const preset = coverPresets.find(({ id }) => id === value?.preset);
+  if (preset) return { preset: preset.id };
+}
+
+async function readCourseCover(key: string) {
   try {
-    const value = await useCoverStore('readonly', (store) => store.get(key));
-    if (value instanceof Blob) return value;
-    const preset = coverPresets.find(({ id }) => id === value?.preset);
-    if (preset) return { preset: preset.id };
+    return await readStoredCourseCover(key);
   } catch {
     // The default image remains available when browser storage is blocked.
   }
@@ -94,12 +100,46 @@ export async function deleteCourseCover(key: string) {
   await useCoverStore('readwrite', (store) => store.delete(key));
 }
 
+export async function restoreCourseCovers(covers: ReadonlyMap<string, CourseCover>, writeLibrary: () => void) {
+  if (!covers.size) {
+    writeLibrary();
+    return 0;
+  }
+
+  const db = await openDatabase();
+  return new Promise<number>((resolve, reject) => {
+    const transaction = db.transaction('covers', 'readwrite');
+    const store = transaction.objectStore('covers');
+    let remaining = covers.size;
+    const missing = new Map<string, CourseCover>();
+    let writeError: unknown;
+    transaction.oncomplete = () => resolve(missing.size);
+    transaction.onabort = () => reject(writeError ?? transaction.error);
+
+    for (const [key, cover] of covers) {
+      const existing = store.getKey(key);
+      existing.onsuccess = () => {
+        if (existing.result === undefined) missing.set(key, cover);
+        if (--remaining !== 0) return;
+        try {
+          for (const [missingKey, missingCover] of missing) store.add(missingCover, missingKey);
+          // Apply local storage writes while the cover transaction can still be aborted.
+          writeLibrary();
+        } catch (error) {
+          writeError = error;
+          transaction.abort();
+        }
+      };
+    }
+  });
+}
+
 async function resizeCover(file: File) {
   const image = await createImageBitmap(file);
   try {
     const canvas = document.createElement('canvas');
-    canvas.width = 960;
-    canvas.height = 540;
+    canvas.width = coverImageWidth;
+    canvas.height = coverImageHeight;
     const context = canvas.getContext('2d')!;
     const scale = Math.max(canvas.width / image.width, canvas.height / image.height);
     const width = image.width * scale;
@@ -204,12 +244,15 @@ export function setupCoverPicker(dialog: HTMLDialogElement) {
 
   return (change: HTMLButtonElement, image: HTMLImageElement, key: string, status: HTMLElement) => {
     const target: NonNullable<typeof active> = { change, image, key, status };
-    change.disabled = true;
-    void readCourseCover(key).then((cover) => {
+    async function reloadCover() {
+      change.disabled = true;
+      const cover = await readCourseCover(key);
       target.cover = cover;
       showCourseCover(image, cover);
       change.disabled = false;
-    });
+      if (active === target) syncButtons();
+    }
+    void reloadCover();
     change.addEventListener('click', () => {
       if (dialog.open) return;
       active = target;
@@ -220,5 +263,6 @@ export function setupCoverPicker(dialog: HTMLDialogElement) {
       syncButtons();
       dialog.showModal();
     });
+    return reloadCover;
   };
 }

@@ -1,4 +1,5 @@
-const usernameKey = 'courseyt.username';
+export const usernameKey = 'courseyt.username';
+export const maxUsernameLength = 40;
 
 export function readUsername() {
   try {

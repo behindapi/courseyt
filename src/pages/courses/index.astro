@@ -103,7 +103,10 @@ const hours = Math.round(course.lessons.reduce((total, lesson) => total + lesson
   import { setupCourseLibrary } from '../../scripts/course-library';
   import { setupCourseSearch } from '../../scripts/course-search';
   import { setupLibraryBackup } from '../../scripts/library-backup';
-  const { activeCourses, refresh } = setupCourseLibrary();
-  setupCourseSearch(activeCourses, refresh);
-  setupLibraryBackup(refresh);
+  const { activeCourses, refresh, refreshAfterBackup } = setupCourseLibrary();
+  const syncSearchUsername = setupCourseSearch(activeCourses, refresh);
+  setupLibraryBackup(() => {
+    refreshAfterBackup();
+    syncSearchUsername?.();
+  });
 </script>

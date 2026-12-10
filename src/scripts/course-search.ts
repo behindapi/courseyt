@@ -156,4 +156,5 @@ export function setupCourseSearch(activeCourses: () => ImportedCourse[], refresh
   syncUsername();
   window.addEventListener('pageshow', syncUsername);
   window.addEventListener('storage', syncUsername);
+  return syncUsername;
 }

@@ -401,8 +401,6 @@ p.playlist-edit-error { margin-top: 12px; color: #ffb4a8; }
 .playlist-edit-row { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: 8px; padding: 8px; border: 1px solid transparent; }
 .playlist-edit-row:not(:last-child) { border-bottom-color: var(--glass-divider); }
 .playlist-edit-row:has([aria-current]) { border-color: rgb(255 144 166 / 32%); border-radius: 10px; background: var(--glass-selected); }
-.playlist-refresh { font-size: 12px; }
-.playlist-refresh:disabled { opacity: .5; cursor: default; }
 .playlist-video-status { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; }
 .playlist-video-source:hover { color: var(--ink); text-decoration: underline; }
 .playlist-drag-handle { cursor: grab; touch-action: none; user-select: none; }
