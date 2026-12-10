@@ -1,6 +1,7 @@
 {
   "name": "courseyt",
   "version": "0.1.0",
+  "description": "Turn YouTube videos and playlists into courses and track your progress in your browser.",
   "private": true,
   "type": "module",
   "scripts": {
