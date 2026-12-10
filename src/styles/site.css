@@ -118,7 +118,7 @@ h1, h2, p, ol { margin: 0; }
   align-items: center;
   justify-content: space-between;
   gap: 14px;
-  width: calc(100% - var(--gutter) * 2);
+  width: calc(100% - var(--nav-gutter, var(--gutter)) * 2);
   max-width: 1000px;
   height: 100%;
   margin-inline: auto;
@@ -142,9 +142,18 @@ h1, h2, p, ol { margin: 0; }
   --glass-tint: var(--glass-dense);
   width: 100%;
   max-width: 100vw;
-  padding-inline: max(var(--gutter), (100% - 1200px) / 2);
+  padding-inline: max(var(--nav-gutter, var(--gutter)), (100% - 1200px) / 2);
 }
+.header-github {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+.header-github:hover { color: var(--accent-text); }
 .header-inner nav { display: flex; align-items: center; gap: clamp(12px, 3vw, 36px); }
+.welcome .header-inner nav { gap: 8px; }
 .header-inner .nav-action { min-height: 48px; border-radius: 999px; white-space: nowrap; }
 .wordmark { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 700; letter-spacing: -.05em; font-size: 22px; }
 .brand-icon { flex: none; }
@@ -534,9 +543,10 @@ button.playlist-remove:not(:disabled):is(:hover, :focus-visible) { color: #ffb4a
   .site-header { --nav-height: 56px; top: 12px; }
   .site-header-expanded { top: 0; }
   .header-inner { padding-left: 12px; }
+  .welcome .site-header { --nav-gutter: 12px; }
+  .welcome .header-inner { gap: 8px; }
   .wordmark { gap: 7px; font-size: 19px; }
   .header-inner .nav-action { min-height: 44px; padding-inline: 12px; font-size: 12px; }
-  .header-inner .preview-link { display: none; }
 }
 @media (max-width: 610px) {
   body:is(.catalog, .lesson) { --star-faint: transparent; }

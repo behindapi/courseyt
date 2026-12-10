@@ -18,7 +18,7 @@ interface YouTubeEvents {
   onReady: (event: { target: YouTubePlayer }) => void;
   onStateChange: (event: { data: number }) => void;
   onAutoplayBlocked: () => void;
-  onError: () => void;
+  onError: (event: { data: number }) => void;
 }
 
 interface YouTubeAPI {
@@ -40,8 +40,10 @@ let youtubeApi: Promise<YouTubeAPI> | undefined;
 
 interface LessonOptions {
   playlist?: { id: string; path: string; startIndex?: number; startEntry?: string };
+  resumeAt?: number;
   onPlaying?: () => void;
   onPlaylistUpdate?: (videos: string[], index: number, playVideoAt: (index: number) => void) => void;
+  onPlaylistStartFailed?: (index: number, seconds: number) => boolean;
 }
 
 function loadYouTubeAPI(signal: AbortSignal): Promise<YouTubeAPI> {
@@ -90,6 +92,7 @@ export async function loadPlaylistVideos(playlistId: string, preview: HTMLElemen
     listType: 'playlist', list: playlistId, enablejsapi: '1', autoplay: '0', origin: location.origin,
   }).toString();
   iframe.title = 'Load videos from YouTube';
+  iframe.referrerPolicy = 'strict-origin-when-cross-origin';
   iframe.src = embed.href;
   iframe.tabIndex = -1;
   preview.append(iframe);
@@ -141,7 +144,9 @@ export async function loadPlaylistVideos(playlistId: string, preview: HTMLElemen
   }
 }
 
-export function setupLesson(lesson: HTMLElement, { playlist, onPlaying, onPlaylistUpdate }: LessonOptions = {}) {
+export function setupLesson(lesson: HTMLElement, {
+  playlist, resumeAt, onPlaying, onPlaylistUpdate, onPlaylistStartFailed,
+}: LessonOptions = {}) {
   const playlistId = playlist?.id;
   const listeners = new AbortController();
   const eventOptions = { signal: listeners.signal };
@@ -289,6 +294,7 @@ export function setupLesson(lesson: HTMLElement, { playlist, onPlaying, onPlayli
     else status.textContent = 'Completion couldn’t be saved in this browser.';
   }, eventOptions);
 
+  const resumePosition = resumeAt ?? (typeof lastSaved === 'number' ? lastSaved : 0);
   if (initialPlaylistPosition) {
     selectStart(initialPlaylistPosition.seconds);
     playLabel.textContent = initialPlaylistPosition.seconds || playlist?.startIndex === undefined
@@ -297,13 +303,13 @@ export function setupLesson(lesson: HTMLElement, { playlist, onPlaying, onPlayli
     playLabel.textContent = 'Replay playlist';
   } else if (playlistId) {
     playLabel.textContent = 'Play playlist';
+  } else if (resumePosition) {
+    selectStart(resumePosition);
+    const minutes = Math.floor(resumePosition / 60);
+    const seconds = String(resumePosition % 60).padStart(2, '0');
+    playLabel.textContent = `Resume from ${minutes}:${seconds}`;
   } else if (lastSaved === 'completed') {
     playLabel.textContent = 'Replay video';
-  } else if (lastSaved) {
-    selectStart(lastSaved);
-    const minutes = Math.floor(lastSaved / 60);
-    const seconds = String(lastSaved % 60).padStart(2, '0');
-    playLabel.textContent = `Resume from ${minutes}:${seconds}`;
   }
 
   window.addEventListener('pagehide', rememberProgress, eventOptions);
@@ -333,7 +339,7 @@ export function setupLesson(lesson: HTMLElement, { playlist, onPlaying, onPlayli
     player?.seekTo(selectedTime, true);
   }, eventOptions);
 
-  play.addEventListener('click', async () => {
+  async function startPlayback() {
     if (loading || player) return;
     loading = true;
     const start = selectedTime;
@@ -348,6 +354,7 @@ export function setupLesson(lesson: HTMLElement, { playlist, onPlaying, onPlayli
     iframe.title = `YouTube video · ${lesson.dataset.videoTitle}`;
     iframe.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
     iframe.allowFullscreen = true;
+    iframe.referrerPolicy = 'strict-origin-when-cross-origin';
     const embed = new URL(playlistId ? '/embed' : `/embed/${lesson.dataset.video}`, youtubeOrigin);
     embed.search = new URLSearchParams({
       autoplay: initialPlaylistPosition || (playlistId && chapterSelected) ? '0' : '1',
@@ -367,6 +374,7 @@ export function setupLesson(lesson: HTMLElement, { playlist, onPlaying, onPlayli
     const controller = new AbortController();
     let instance: YouTubePlayer | undefined;
     let failed = false;
+    let started = false;
 
     releasePlayer = () => {
       if (failed) return;
@@ -385,12 +393,23 @@ export function setupLesson(lesson: HTMLElement, { playlist, onPlaying, onPlayli
       play.removeAttribute('aria-disabled');
     };
 
-    function fail() {
+    function fail(code?: number) {
       if (failed) return;
       const hadFocus = document.activeElement === iframe;
       releasePlayer?.();
-      status.textContent = 'The video couldn’t load. Try Play again or watch on YouTube.';
       if (hadFocus) play.focus();
+      const embedBlocked = code === 101 || code === 150;
+      if (!started && (embedBlocked || (code === undefined && instance)) &&
+        onPlaylistStartFailed?.(activeIndex, selectedTime)) return;
+      if (embedBlocked) {
+        status.textContent = playlist
+          ? 'YouTube blocked this playlist from playing here. Use Watch on YouTube.'
+          : 'This video can only be played on YouTube. Use Watch on YouTube.';
+      } else if (code === 100) {
+        status.textContent = 'This video is private or has been removed from YouTube.';
+      } else {
+        status.textContent = 'The video couldn’t load. Try Play again or watch on YouTube.';
+      }
     }
 
     const timeout = window.setTimeout(fail, 20000);
@@ -422,6 +441,7 @@ export function setupLesson(lesson: HTMLElement, { playlist, onPlaying, onPlayli
             window.clearInterval(progressTimer);
 
             if (event.data === playerState.playing) {
+              started = true;
               playing = hasPlayed = true;
               watched?.breakPlayback();
               if (playlist) syncPlaylistEntry();
@@ -455,15 +475,17 @@ export function setupLesson(lesson: HTMLElement, { playlist, onPlaying, onPlayli
           onAutoplayBlocked() {
             if (!failed) status.textContent = 'Press Play in the video player to start.';
           },
-          onError: fail,
+          onError: ({ data }) => fail(data),
         },
       });
     } catch {
       fail();
     }
-  }, eventOptions);
+  }
+  play.addEventListener('click', startPlayback, eventOptions);
 
   return {
+    startPlayback,
     saveProgress: rememberProgress,
     updateChapters() {
       highlightChapters(player?.getCurrentTime() ?? selectedTime);

@@ -93,12 +93,12 @@ import { course, posterUrl } from '../../data/course';
     function selectVideo(video: ImportedVideo, index: number) {
       const saved = readImportedCourse(course.id) ?? course;
       const key = videoEntryKey(video);
-      if (saved.kind === 'playlist') {
+      if (nativePlayback && saved.kind === 'playlist') {
         if (nativeSelect) nativeSelect(index);
         else showNativePlaylist(saved.playlistId, key);
       } else {
         playback?.saveProgress();
-        showVideos(saved.videos, key);
+        showVideos(saved.videos ?? [], key);
       }
       updateVideoUrl(video, index);
     }
@@ -141,6 +141,13 @@ import { course, posterUrl } from '../../data/course';
       playback = setupLesson(lesson, {
         playlist: { id: playlistId, path: storagePath, startIndex: index >= 0 ? index : undefined,
           startEntry: active && videoEntryKey(active) },
+        onPlaylistStartFailed(activeIndex, seconds) {
+          const videos = readImportedCourse(course.id)?.videos ?? saved.videos;
+          const video = videos?.[activeIndex];
+          if (!videos || !video) return false;
+          showVideos(videos, videoEntryKey(video), seconds);
+          return true;
+        },
         onPlaylistUpdate(videos, activeIndex, playVideoAt) {
           const changed = nativeIndex !== activeIndex;
           nativeIndex = activeIndex;
@@ -169,7 +176,7 @@ import { course, posterUrl } from '../../data/course';
       renderChapters(active);
     }
 
-    function showVideos(videos: NonNullable<ImportedCourse['videos']>, selected?: string) {
+    function showVideos(videos: NonNullable<ImportedCourse['videos']>, selected?: string, resumePlaybackAt?: number) {
       const video = videos.find((item) => videoEntryKey(item) === selected) ?? videos[0];
       const key = video && videoEntryKey(video);
       const needsPlayer = nativePlayback || key !== activeVideoKey;
@@ -203,8 +210,12 @@ import { course, posterUrl } from '../../data/course';
         lesson.dataset.video = video.videoId;
         lesson.dataset.courseProgress = courseProgressKey(storagePath, key);
         watch.href = watchUrl(video.videoId);
-        playback = setupLesson(lesson, { onPlaying: () => rememberImportedVideo(course.id, key) });
+        playback = setupLesson(lesson, {
+          resumeAt: resumePlaybackAt,
+          onPlaying: () => rememberImportedVideo(course.id, key),
+        });
         renderChapters(video);
+        if (resumePlaybackAt !== undefined) void playback.startPlayback();
       }
     }
 
@@ -212,7 +223,7 @@ import { course, posterUrl } from '../../data/course';
     void loadCourseCover(coverImage, storagePath);
     const editing = setupPlaylistEditor(editor, course, () => playback?.saveProgress(), (original, saved) => {
       const oldKeys = (original.videos ?? []).map(videoEntryKey);
-      const current = original.kind === 'playlist' ? oldKeys[nativeIndex] : activeVideoKey;
+      const current = nativePlayback ? oldKeys[nativeIndex] : activeVideoKey;
       const newKeys = (saved.videos ?? []).map(videoEntryKey);
       const oldIndex = current ? oldKeys.indexOf(current) : -1;
       const next = current && newKeys.includes(current) ? current :
