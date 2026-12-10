@@ -231,7 +231,8 @@ time { font-family: var(--mono); font-size: 12px; white-space: nowrap; color: va
 }
 .catalog-profile #greeting { padding-block: 13px; }
 .catalog-profile .icon-button { --glass-control-edge: var(--glass-divider); }
-.course-import-link { margin-top: 20px; }
+.course-library-actions, .library-backup-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.course-library-actions { margin-top: 20px; }
 
 .course-card {
   position: relative;
@@ -355,8 +356,7 @@ button.nav-link { padding-inline: 12px; border-radius: 999px; }
 .removed-course + .removed-course { border-top: 1px solid var(--glass-divider); }
 .removed-course-actions { display: flex; gap: 8px; }
 .removed-course-actions button:disabled { opacity: .5; cursor: wait; }
-#library-status:empty { display: none; }
-#library-status { margin-top: 10px; }
+.page-intro > #library-status:not(:empty) { margin-top: 10px; }
 .playlist-editor .primary-button { min-height: 44px; }
 .playlist-editor #load-videos { margin-top: 4px; }
 .playlist-editor-heading { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 10px; }

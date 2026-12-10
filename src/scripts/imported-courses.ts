@@ -24,6 +24,14 @@ const youtubeHosts = new Set(['youtube.com', 'www.youtube.com', 'm.youtube.com',
 export const builtInCourseId = '000000000000000000000000';
 export const builtInCoursePath = '/courses/system-design/';
 
+export function importedCourseStorageKey(id: string) {
+  return storagePrefix + id;
+}
+
+export function lastImportedVideoKey(id: string) {
+  return `courseyt.import-last:${id}`;
+}
+
 function parseWebUrl(input: string) {
   const link = input.trim();
   let url: URL;
@@ -131,7 +139,7 @@ export function playlistWatchUrl(playlistId: string) {
 
 export function rememberImportedVideo(id: string, videoId: string) {
   try {
-    const key = `courseyt.import-last:${id}`;
+    const key = lastImportedVideoKey(id);
     if (localStorage.getItem(key) !== videoId) localStorage.setItem(key, videoId);
   } catch {
     // Video navigation remains usable without storage.
@@ -140,7 +148,7 @@ export function rememberImportedVideo(id: string, videoId: string) {
 
 export function readLastImportedVideo(id: string) {
   try {
-    return localStorage.getItem(`courseyt.import-last:${id}`);
+    return localStorage.getItem(lastImportedVideoKey(id));
   } catch {
     return null;
   }
@@ -193,6 +201,20 @@ function isImportedVideo(value: unknown): value is ImportedVideo {
     chapters.every((chapter, index) => isChapter(chapter) && (index === 0 || chapter.seconds > chapters[index - 1].seconds));
 }
 
+export function isCourseBackupDefinition(value: unknown): value is ImportedCourse {
+  if (!value || typeof value !== 'object') return false;
+  const course = value as Partial<ImportedCourse>;
+  if (typeof course.id !== 'string' || !courseIdPattern.test(course.id) ||
+    typeof course.title !== 'string' || !course.title.trim()) return false;
+  const videos = course.videos;
+  if (videos !== undefined && (!Array.isArray(videos) || !videos.every(isImportedVideo) ||
+    new Set(videos.map(videoEntryKey)).size !== videos.length)) return false;
+  if (course.kind === 'playlist') return course.id !== builtInCourseId &&
+    typeof course.playlistId === 'string' && playlistIdPattern.test(course.playlistId);
+  return course.kind === 'videos' && videos !== undefined && (course.sourcePlaylistId === undefined ||
+    (typeof course.sourcePlaylistId === 'string' && playlistIdPattern.test(course.sourcePlaylistId)));
+}
+
 function readCourse(raw: string | null, id: string): ImportedCourse | undefined {
   if (!raw) return;
   try {
@@ -219,7 +241,7 @@ function readCourse(raw: string | null, id: string): ImportedCourse | undefined 
 export function readImportedCourse(id: string): ImportedCourse | undefined {
   if (!courseIdPattern.test(id)) return;
   try {
-    return readCourse(localStorage.getItem(storagePrefix + id), id);
+    return readCourse(localStorage.getItem(importedCourseStorageKey(id)), id);
   } catch {
     // Storage can be unavailable in some browsers.
   }
@@ -249,20 +271,20 @@ export function deleteImportedCourse(id: string) {
     const key = localStorage.key(index);
     if (key?.startsWith(progressPrefix)) localStorage.removeItem(key);
   }
-  localStorage.removeItem(`courseyt.import-last:${id}`);
-  localStorage.removeItem(storagePrefix + id);
+  localStorage.removeItem(lastImportedVideoKey(id));
+  localStorage.removeItem(importedCourseStorageKey(id));
 }
 
 export function saveImportedCourse(title: string, source: CourseSource) {
   const bytes = crypto.getRandomValues(new Uint8Array(12));
   const id = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
   const course: ImportedCourse = { id, title, ...source };
-  localStorage.setItem(storagePrefix + id, JSON.stringify(course));
+  localStorage.setItem(importedCourseStorageKey(id), JSON.stringify(course));
   return course;
 }
 
 export function cachePlaylistVideos(id: string, playlistId: string, videoIds: string[]) {
-  const key = storagePrefix + id;
+  const key = importedCourseStorageKey(id);
   const course = readCourse(localStorage.getItem(key), id);
   if (course?.kind !== 'playlist' || course.playlistId !== playlistId) return course;
   if (!videoIds.every((videoId) => videoIdPattern.test(videoId))) return course;
@@ -279,7 +301,7 @@ export function cachePlaylistVideos(id: string, playlistId: string, videoIds: st
 }
 
 export function saveEditedPlaylist(original: ImportedCourse, videos: ImportedVideo[]) {
-  const key = storagePrefix + original.id;
+  const key = importedCourseStorageKey(original.id);
   const course = readCourse(localStorage.getItem(key), original.id);
   if (JSON.stringify(course) !== JSON.stringify(original) && (course || original.id !== builtInCourseId)) return false;
 

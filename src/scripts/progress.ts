@@ -2,8 +2,10 @@ type CourseProgress = number | 'completed';
 type PlaylistPosition = { index: number; seconds: number; entryKey?: string };
 type PlaylistProgress = PlaylistPosition | 'completed';
 
+export const courseProgressStoragePrefix = 'courseyt.progress:';
+
 export function courseProgressKey(path: string, videoId: string) {
-  return `courseyt.progress:${path}:${videoId}`;
+  return `${courseProgressStoragePrefix}${path}:${videoId}`;
 }
 
 export function readCourseProgress(key: string): CourseProgress | undefined {

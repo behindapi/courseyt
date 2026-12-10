@@ -3,21 +3,10 @@ import { importedCardDetails } from './course-card-details';
 import { deleteCourseCover, loadVideoCover, setupCoverPicker } from './course-covers';
 import { deleteCourseMetadata, importDetailsNotice, refreshCourseDetails, YouTubeDetailsError } from './course-metadata';
 import { builtInCourseId, deleteImportedCourse, importedCourseEntry, importedCourseUrl, playlistWatchUrl, readImportedCourse, readImportedCourses, type ImportedCourse } from './imported-courses';
+import { libraryStorageKey, readLibrary } from './library-preferences';
 import { setupPlaylistDrag } from './playlist-drag';
 import { readCourseProgress } from './progress';
 import { readUsername } from './username';
-
-const storageKey = 'courseyt.library';
-
-function readLibrary() {
-  try {
-    const value = JSON.parse(localStorage.getItem(storageKey) ?? '{}');
-    const keys = (list: unknown) => Array.isArray(list) ? list.filter((key): key is string => typeof key === 'string') : [];
-    return { order: keys(value?.order), removed: keys(value?.removed), builtInDeleted: value?.builtInDeleted === true };
-  } catch {
-    return { order: [] as string[], removed: [] as string[], builtInDeleted: false };
-  }
-}
 
 function renderCourseProgress(row: HTMLElement, completed: number, total?: number) {
   const bar = row.querySelector<HTMLProgressElement>('[data-card-progress]')!;
@@ -110,7 +99,7 @@ export function setupCourseLibrary() {
 
   function commit(next: typeof preferences) {
     try {
-      localStorage.setItem(storageKey, JSON.stringify(next));
+      localStorage.setItem(libraryStorageKey, JSON.stringify(next));
       preferences = next;
       return true;
     } catch {

@@ -29,7 +29,15 @@ const hours = Math.round(course.lessons.reduce((total, lesson) => total + lesson
           </a>
         </p>
         <h1 id="catalog-title">Course library<span class="title-dot">.</span></h1>
-        <a class="primary-button course-import-link" href="/courses/import/">Import a course <Icon name="arrow" size={17} /></a>
+        <div class="course-library-actions">
+          <a class="primary-button course-import-link" href="/courses/import/">Import a course <Icon name="arrow" size={17} /></a>
+          <div class="library-backup-actions" id="library-backup-actions" role="group" aria-label="Library backup" hidden>
+            <button class="nav-link" type="button" data-export-backup>Export backup</button>
+            <button class="nav-link" type="button" data-restore-backup>Restore backup</button>
+            <input type="file" accept=".json,application/json" aria-label="Choose a CourseYT backup file" hidden />
+          </div>
+        </div>
+        <p class="player-status" id="library-status" role="status"></p>
       </div>
       <p id="course-order-help" class="collection-hint" hidden>Drag a handle or use its arrow keys to reorder courses.</p>
       <ol class="course-list" id="course-list">
@@ -54,7 +62,6 @@ const hours = Math.round(course.lessons.reduce((total, lesson) => total + lesson
       </ol>
       <p id="empty-library" class="collection-hint" hidden>Your library is empty.</p>
       <CoverEditor />
-      <p class="player-status" id="library-status" role="status"></p>
       <section class="recently-removed" id="recently-removed" aria-labelledby="removed-title" hidden>
         <h2 id="removed-title">Recently removed</h2>
         <ul></ul>
@@ -95,6 +102,8 @@ const hours = Math.round(course.lessons.reduce((total, lesson) => total + lesson
 <script>
   import { setupCourseLibrary } from '../../scripts/course-library';
   import { setupCourseSearch } from '../../scripts/course-search';
+  import { setupLibraryBackup } from '../../scripts/library-backup';
   const { activeCourses, refresh } = setupCourseLibrary();
   setupCourseSearch(activeCourses, refresh);
+  setupLibraryBackup(refresh);
 </script>
