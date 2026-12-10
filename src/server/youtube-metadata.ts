@@ -25,14 +25,16 @@ export class YouTubeRequestError extends Error {
 
 export function parseMetadataQuery(value: unknown): MetadataQuery | undefined {
   if (!value || typeof value !== 'object') return;
-  const { playlistId, videoIds, sourcePlaylistId } = value as Record<string, unknown>;
+  const { playlistId, videoIds, sourcePlaylistId, includeCover } = value as Record<string, unknown>;
+  if (includeCover !== undefined && typeof includeCover !== 'boolean') return;
+  const coverOption = includeCover === undefined ? {} : { includeCover };
   if (sourcePlaylistId !== undefined && (typeof sourcePlaylistId !== 'string' || !playlistIdPattern.test(sourcePlaylistId))) return;
   if (sourcePlaylistId === undefined && videoIds === undefined && typeof playlistId === 'string' && playlistIdPattern.test(playlistId)) {
-    return { playlistId };
+    return { playlistId, ...coverOption };
   }
   if (playlistId === undefined && Array.isArray(videoIds) && videoIds.length &&
     videoIds.every((id) => typeof id === 'string' && videoIdPattern.test(id))) {
-    return { videoIds, sourcePlaylistId };
+    return { videoIds, sourcePlaylistId, ...coverOption };
   }
 }
 
@@ -121,7 +123,7 @@ export async function readYouTubeDetails(query: MetadataQuery, apiKey: string, s
       fields: 'items(id,snippet(title,description,thumbnails(maxres/url,standard/url,medium/url)),contentDetails/duration,status(embeddable,privacyStatus))',
     });
     for (const video of result.items) {
-      if (video.id === ids[0]) cover = readFirstVideoCover(video, signal);
+      if (query.includeCover !== false && video.id === ids[0]) cover = readFirstVideoCover(video, signal);
       const duration = durationInSeconds(video.contentDetails?.duration);
       const chapters = chaptersFromDescription(video.snippet?.description, duration);
       metadata.set(video.id, {

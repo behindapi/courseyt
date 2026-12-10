@@ -1,11 +1,33 @@
 ---
+import { coverPresets, coverPresetUrl } from '../data/cover-presets';
+import '../styles/course-cover-picker.css';
 import Icon from './Icon.astro';
 ---
-<div class="cover-editor" data-cover-editor hidden>
-  <div class="cover-editor-actions">
-    <input type="file" accept="image/jpeg,image/png,image/webp" aria-label="Select a cover image" hidden />
-    <button class="nav-link" type="button" data-cover-change aria-label="Edit cover" title="Edit cover"><Icon name="edit" size={17} /></button>
-    <button class="icon-button" type="button" data-cover-reset aria-label="Restore default cover" title="Restore default cover" hidden><Icon name="restore" size={18} /></button>
-  </div>
-  <p class="player-status" data-cover-status role="status"></p>
-</div>
+<dialog class="cover-picker-dialog" id="cover-picker" aria-labelledby="cover-picker-title">
+  <form class="cover-picker-form">
+    <div class="cover-picker-heading">
+      <h2 id="cover-picker-title">Choose a course cover</h2>
+      <button class="icon-button" type="button" data-cover-close aria-label="Close cover picker" autofocus><Icon name="close" size={18} /></button>
+    </div>
+    <div class="cover-picker-scroll">
+      <fieldset class="cover-presets" aria-label="Cover presets">
+        {coverPresets.map(({ id, title }) => (
+          <label class="cover-preset">
+            <input type="radio" name="cover-preset" value={id} />
+            <img src={coverPresetUrl(id)} alt="" width="640" height="360" loading="lazy" decoding="async" />
+            <span>{title}</span>
+          </label>
+        ))}
+      </fieldset>
+    </div>
+    <div>
+      <p class="player-status cover-picker-status" role="status"></p>
+      <div class="cover-picker-actions">
+        <input type="file" accept="image/jpeg,image/png,image/webp" aria-label="Select a cover image" hidden />
+        <button class="nav-link" type="button" data-cover-upload>Upload image</button>
+        <button class="nav-link" type="button" data-cover-reset hidden>Restore default cover</button>
+        <button class="primary-button" type="submit" disabled>Apply cover</button>
+      </div>
+    </div>
+  </form>
+</dialog>

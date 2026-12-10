@@ -62,11 +62,14 @@ export function setupPlaylistEditor(
   });
 
   function showError(message: string, invalidLinks = false) {
+    if (invalidLinks) links.after(error);
+    else status.before(error);
     error.textContent = message;
     error.hidden = false;
     if (invalidLinks) {
       links.setAttribute('aria-invalid', 'true');
-      links.focus();
+      links.focus({ preventScroll: true });
+      links.parentElement?.scrollIntoView({ block: 'nearest' });
     }
   }
 
@@ -213,7 +216,7 @@ export function setupPlaylistEditor(
     try {
       let cached: ImportedCourse | undefined;
       try {
-        cached = (await refreshCourseDetails(original, controller.signal)).course;
+        cached = (await refreshCourseDetails(original, { signal: controller.signal })).course;
       } catch {
         if (controller.signal.aborted) return;
         preview.hidden = false;

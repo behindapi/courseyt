@@ -43,7 +43,7 @@ export function deleteCourseMetadata(courseId: string) {
   localStorage.removeItem(metadataPrefix + courseId);
 }
 
-export async function refreshCourseDetails(course: ImportedCourse, signal?: AbortSignal) {
+export async function refreshCourseDetails(course: ImportedCourse, { signal, includeCover }: { signal?: AbortSignal; includeCover?: boolean } = {}) {
   const videoIds = course.videos?.map((video) => video.videoId);
   if (videoIds?.length === 0) return { course, videos: [] };
 
@@ -54,7 +54,7 @@ export async function refreshCourseDetails(course: ImportedCourse, signal?: Abor
   const response = await fetch('/api/youtube/metadata/', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(query),
+    body: JSON.stringify({ ...query, includeCover }),
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   });
   const result = await response.json().catch(() => undefined);
@@ -72,7 +72,7 @@ export async function refreshCourseDetails(course: ImportedCourse, signal?: Abor
   }
   const playlist = isYouTubeSourceDetails(result.playlist) ? result.playlist : undefined;
   localStorage.setItem(metadataPrefix + course.id, JSON.stringify({ fetchedAt: Date.now(), videos, playlist }));
-  if (result.cover?.videoId === saved.videos?.[0]?.videoId && typeof result.cover?.jpeg === 'string') {
+  if (includeCover !== false && result.cover?.videoId === saved.videos?.[0]?.videoId && typeof result.cover?.jpeg === 'string') {
     await saveVideoCover(result.cover.videoId, result.cover.jpeg);
   }
   return { course: saved, videos };

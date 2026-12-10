@@ -11,13 +11,13 @@ interface Props {
 const { title, description, image, page } = Astro.props;
 ---
 <!doctype html>
-<html lang="en" data-type="software" data-radius="soft" data-buttons="solid" data-motion="quiet">
+<html lang="en" data-type="software" data-radius="soft" data-buttons="tonal" data-motion="quiet">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="page-type" content="software" />
     <meta name="site-kind" content="software" />
-    <meta name="theme-color" content="#160f15" />
+    <meta name="theme-color" content={page === 'welcome' ? '#160f15' : '#10141d'} />
     <meta name="description" content={description} />
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
@@ -33,6 +33,7 @@ const { title, description, image, page } = Astro.props;
     <slot name="head" />
   </head>
   <body class={page}>
+    {page !== 'welcome' && <div class="cursor-light" aria-hidden="true"></div>}
     <header class="nav site-header">
       <a href="#main" class="skip-link">Skip to content</a>
       <div class="wrap header-inner">
@@ -47,7 +48,10 @@ const { title, description, image, page } = Astro.props;
               <a class="primary-button nav-action" href="#username">Start learning</a>
             </>
           ) : (
-            <a class="primary-button nav-action" href="/courses/" aria-current={page === 'catalog' ? 'page' : undefined}>Courses</a>
+            <>
+              <slot name="before-courses" />
+              <a class="primary-button nav-action" href="/courses/" aria-current={page === 'catalog' ? 'page' : undefined}>Courses</a>
+            </>
           )}
         </nav>
       </div>
@@ -56,6 +60,11 @@ const { title, description, image, page } = Astro.props;
   </body>
 </html>
 <script>
+  import { setupCursorLight } from '../scripts/cursor-light';
+
+  const cursorLight = document.querySelector<HTMLElement>('.cursor-light');
+  if (cursorLight) setupCursorLight(cursorLight);
+
   const header = document.querySelector<HTMLElement>('.site-header')!;
   function updateHeader() {
     header.classList.toggle('site-header-expanded', window.scrollY > 8);

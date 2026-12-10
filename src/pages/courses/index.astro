@@ -1,7 +1,8 @@
 ---
-import Credit from '../../components/Credit.astro';
+import CoverEditor from '../../components/CoverEditor.astro';
 import CourseControls from '../../components/CourseControls.astro';
 import CourseProgress from '../../components/CourseProgress.astro';
+import CourseSearch from '../../components/CourseSearch.astro';
 import Site from '../../layouts/Site.astro';
 import Icon from '../../components/Icon.astro';
 import Poster from '../../components/Poster.astro';
@@ -17,12 +18,13 @@ const hours = Math.round(course.lessons.reduce((total, lesson) => total + lesson
 <Site page="catalog" title="Courses — courseyt" description={course.description}
   image={course.cover.src}>
   <link slot="head" rel="stylesheet" href="/assets/moments/cursor-spotlight/moment.css" />
+  <CourseSearch slot="before-courses" />
   <section class="hero content-hero" data-enter aria-labelledby="catalog-title">
     <div class="wrap content-inner">
       <div class="page-intro">
         <p class="eyebrow catalog-profile" id="catalog-profile" hidden>
           <span id="greeting"></span>
-          <a class="nav-link" href="/?edit=username" aria-label="Edit username" title="Edit username">
+          <a class="icon-button" href="/?edit=username" aria-label="Edit username" title="Edit username">
             <Icon name="edit" size={17} />
           </a>
         </p>
@@ -47,11 +49,11 @@ const hours = Math.round(course.lessons.reduce((total, lesson) => total + lesson
               <span class="card-action"><span data-course-action>Open course</span> <Icon name="arrow" size={19} /></span>
             </div>
           </a>
-          <CourseControls />
+          <CourseControls playlistUrl={course.playlistUrl} />
         </li>
       </ol>
       <p id="empty-library" class="collection-hint" hidden>Your library is empty.</p>
-      <div id="library-playlist-credit"><Credit /></div>
+      <CoverEditor />
       <p class="player-status" id="library-status" role="status"></p>
       <section class="recently-removed" id="recently-removed" aria-labelledby="removed-title" hidden>
         <h2 id="removed-title">Recently removed</h2>
@@ -92,5 +94,7 @@ const hours = Math.round(course.lessons.reduce((total, lesson) => total + lesson
 </Site>
 <script>
   import { setupCourseLibrary } from '../../scripts/course-library';
-  setupCourseLibrary();
+  import { setupCourseSearch } from '../../scripts/course-search';
+  const { activeCourses, refresh } = setupCourseLibrary();
+  setupCourseSearch(activeCourses, refresh);
 </script>

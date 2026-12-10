@@ -1,3 +1,19 @@
+body.welcome {
+  --bg: #160f15;
+  --surface: #241922;
+  --muted: #c9b9c3;
+  --subtle: #b6a2b0;
+  --glass-edge: rgb(246 222 233 / 18%);
+  --glass-sheen: inset 0 1px 0 rgb(255 243 248 / 20%);
+  --glass-shadow: 0 12px 32px rgb(9 5 10 / 27%);
+  --glass-wash: linear-gradient(145deg, rgb(255 234 243 / 9%), transparent 55%);
+  --glass-tint: rgb(28 18 26 / 49%);
+  --glass-dense: rgb(27 18 25 / 78%);
+  --glass-control-edge: rgb(246 222 233 / 21%);
+  --glass-field: rgb(15 9 16 / 45%);
+  background: var(--bg);
+}
+
 .welcome-hero {
   position: relative;
   isolation: isolate;
@@ -100,13 +116,9 @@
   min-width: 0;
   min-height: 52px;
   padding-inline: 16px;
-  border: 1px solid #cca3b469;
   border-radius: 999px;
-  color: var(--ink);
-  background: #261923ed;
   font-size: 16px;
 }
-.form-row input[aria-invalid] { border-color: #ffb4a8; }
 .field-error { color: #ffb4a8; margin: 10px 0 0 16px; font-size: 13px; }
 .welcome-form .primary-button { border-radius: 999px; padding-inline: 19px; }
 .product-credit {

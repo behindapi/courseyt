@@ -2,8 +2,21 @@ import { isChapter, type Chapter } from './chapters';
 
 export const videoIdPattern = /^[A-Za-z0-9_-]{11}$/;
 export const playlistIdPattern = /^[A-Za-z0-9_-]{2,}$/;
+export const maxYouTubeQueryLength = 200;
 
-export type MetadataQuery = { playlistId: string } | { videoIds: string[]; sourcePlaylistId?: string };
+export interface YouTubeSearchResult {
+  videoId: string;
+  title: string;
+  channel: string;
+  thumbnail?: string;
+}
+
+export interface YouTubeSearchPage {
+  items: YouTubeSearchResult[];
+  nextPageToken?: string;
+}
+
+export type MetadataQuery = ({ playlistId: string } | { videoIds: string[]; sourcePlaylistId?: string }) & { includeCover?: boolean };
 
 export interface YouTubeSourceDetails {
   title?: string;

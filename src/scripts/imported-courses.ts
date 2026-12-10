@@ -10,7 +10,7 @@ export interface ImportedVideo {
   chapters: Chapter[];
 }
 
-type CourseSource = { kind: 'videos'; videos: ImportedVideo[] } | { kind: 'playlist'; playlistId: string; videos?: ImportedVideo[] };
+type CourseSource = { kind: 'videos'; videos: ImportedVideo[]; sourcePlaylistId?: string } | { kind: 'playlist'; playlistId: string; videos?: ImportedVideo[] };
 
 export type ImportedCourse = CourseSource & {
   id: string;
@@ -204,7 +204,9 @@ function readCourse(raw: string | null, id: string): ImportedCourse | undefined 
       return { id, title, kind: 'playlist', playlistId: course.playlistId, videos };
     }
     if (course.kind === 'videos' && Array.isArray(course.videos) && course.videos.every(isImportedVideo)) {
-      return { id, title, kind: 'videos', videos: course.videos };
+      const sourcePlaylistId = typeof course.sourcePlaylistId === 'string' && playlistIdPattern.test(course.sourcePlaylistId)
+        ? course.sourcePlaylistId : undefined;
+      return { id, title, kind: 'videos', videos: course.videos, sourcePlaylistId };
     }
     if (!course.kind && isImportedVideo(course)) {
       return { id, title, kind: 'videos', videos: [{ videoId: course.videoId, chapters: course.chapters }] };
@@ -281,7 +283,8 @@ export function saveEditedPlaylist(original: ImportedCourse, videos: ImportedVid
   const course = readCourse(localStorage.getItem(key), original.id);
   if (JSON.stringify(course) !== JSON.stringify(original) && (course || original.id !== builtInCourseId)) return false;
 
-  const updated: ImportedCourse = { id: original.id, title: original.title, kind: 'videos', videos };
+  const sourcePlaylistId = original.kind === 'playlist' ? original.playlistId : original.sourcePlaylistId;
+  const updated: ImportedCourse = { id: original.id, title: original.title, kind: 'videos', videos, sourcePlaylistId };
   localStorage.setItem(key, JSON.stringify(updated));
 
   if (original.kind === 'playlist' && original.videos) {
@@ -293,7 +296,7 @@ export function saveEditedPlaylist(original: ImportedCourse, videos: ImportedVid
       if (entry) {
         rememberImportedVideo(original.id, entry);
         const progressKey = courseProgressKey(path, entry);
-        if (!progress.entryKey && videos.some((video) => videoEntryKey(video) === entry) &&
+        if (videos.some((video) => videoEntryKey(video) === entry) &&
           readCourseProgress(progressKey) === undefined) {
           saveCourseProgress(progressKey, progress.seconds);
         }

@@ -1,7 +1,8 @@
+import { course as systemDesign } from '../data/course';
 import { importedCardDetails } from './course-card-details';
-import { deleteCourseCover, loadVideoCover, setupCoverEditor } from './course-covers';
+import { deleteCourseCover, loadVideoCover, setupCoverPicker } from './course-covers';
 import { deleteCourseMetadata, importDetailsNotice, refreshCourseDetails, YouTubeDetailsError } from './course-metadata';
-import { builtInCourseId, deleteImportedCourse, importedCourseEntry, importedCourseUrl, readImportedCourse, readImportedCourses, type ImportedCourse } from './imported-courses';
+import { builtInCourseId, deleteImportedCourse, importedCourseEntry, importedCourseUrl, playlistWatchUrl, readImportedCourse, readImportedCourses, type ImportedCourse } from './imported-courses';
 import { setupPlaylistDrag } from './playlist-drag';
 import { readCourseProgress } from './progress';
 import { readUsername } from './username';
@@ -32,7 +33,7 @@ function renderCourseProgress(row: HTMLElement, completed: number, total?: numbe
   bar.setAttribute('aria-label', label.textContent);
 }
 
-function renderImportedCard(row: HTMLElement, course: ImportedCourse) {
+function renderImportedCard(row: HTMLElement, course: ImportedCourse, { updateCover = true } = {}) {
   const entry = importedCourseEntry(course);
   const { topic, summary, meta } = importedCardDetails(course);
   const link = row.querySelector<HTMLAnchorElement>('[data-imported-course]')!;
@@ -46,22 +47,31 @@ function renderImportedCard(row: HTMLElement, course: ImportedCourse) {
   const description = row.querySelector<HTMLElement>('[data-imported-summary]')!;
   description.textContent = summary;
   description.hidden = !summary;
-  const defaultCover = row.querySelector<HTMLImageElement>('[data-default-imported-cover]')!;
-  void loadVideoCover(defaultCover, course.videos?.[0]?.videoId);
+  const playlistId = course.kind === 'playlist' ? course.playlistId : course.sourcePlaylistId;
+  const playlistLink = row.querySelector<HTMLAnchorElement>('[data-course-playlist]')!;
+  playlistLink.hidden = !playlistId;
+  if (playlistId) playlistLink.href = playlistWatchUrl(playlistId);
+  else playlistLink.removeAttribute('href');
+  if (updateCover) {
+    const defaultCover = row.querySelector<HTMLImageElement>('[data-default-imported-cover]')!;
+    void loadVideoCover(defaultCover, course.videos?.[0]?.videoId);
+  }
 }
 
 function setupDetailsRefresh(row: HTMLElement, id: string, title: string) {
   const button = row.querySelector<HTMLButtonElement>('[data-refresh-course-details]')!;
   const status = row.querySelector<HTMLElement>('[data-details-status]')!;
   button.setAttribute('aria-label', `Refresh details for ${title}`);
+  button.title = `Refresh details for ${title}`;
   button.addEventListener('click', async () => {
+    if (button.hasAttribute('aria-disabled')) return;
     const course = readImportedCourse(id);
     if (!course) return;
-    button.disabled = true;
+    button.setAttribute('aria-disabled', 'true');
     status.textContent = 'Loading course details…';
     try {
-      const result = await refreshCourseDetails(course);
-      renderImportedCard(row, result.course);
+      const result = await refreshCourseDetails(course, { includeCover: false });
+      renderImportedCard(row, result.course, { updateCover: false });
       status.textContent = result.videos.some((video) => video.title || video.duration)
         ? 'Course details updated.'
         : 'YouTube returned no video details for this course.';
@@ -70,7 +80,7 @@ function setupDetailsRefresh(row: HTMLElement, id: string, title: string) {
         ? error.message
         : 'Course details couldn’t be refreshed. Try again.';
     } finally {
-      button.disabled = false;
+      button.removeAttribute('aria-disabled');
     }
   });
 }
@@ -89,7 +99,7 @@ export function setupCourseLibrary() {
   const status = document.querySelector<HTMLElement>('#library-status')!;
   const orderHelp = document.querySelector<HTMLElement>('#course-order-help')!;
   const empty = document.querySelector<HTMLElement>('#empty-library')!;
-  const credit = document.querySelector<HTMLElement>('#library-playlist-credit')!;
+  const bindCoverPicker = setupCoverPicker(document.querySelector<HTMLDialogElement>('#cover-picker')!);
   const profile = document.querySelector<HTMLElement>('#catalog-profile')!;
   const greeting = document.querySelector<HTMLElement>('#greeting')!;
   const importLink = document.querySelector<HTMLAnchorElement>('.course-import-link')!;
@@ -127,10 +137,11 @@ export function setupCourseLibrary() {
     const controls = row.querySelector<HTMLElement>('[data-course-controls]')!;
     const handle = controls.querySelector<HTMLButtonElement>('[data-drag-handle]')!;
     const remove = controls.querySelector<HTMLButtonElement>('[data-remove-course]')!;
-    const editor = controls.querySelector<HTMLElement>('[data-cover-editor]')!;
+    const changeCover = controls.querySelector<HTMLButtonElement>('[data-cover-change]')!;
+    const coverStatus = controls.querySelector<HTMLElement>('[data-cover-status]')!;
     const label = id === builtInId ? `Hide ${title}` : `Remove ${title}`;
     for (const [button, name] of [[handle, `Reorder ${title}`], [remove, label],
-      [editor.querySelector<HTMLButtonElement>('[data-cover-change]')!, `Edit cover for ${title}`]] as const) {
+      [changeCover, `Edit cover for ${title}`]] as const) {
       button.setAttribute('aria-label', name);
       button.title = name;
     }
@@ -153,7 +164,8 @@ export function setupCourseLibrary() {
     });
 
     controls.hidden = false;
-    void setupCoverEditor(editor, image, coverKey);
+    handle.hidden = changeCover.hidden = remove.hidden = false;
+    bindCoverPicker(changeCover, image, coverKey, coverStatus);
   }
 
   function renderOrder() {
@@ -163,7 +175,6 @@ export function setupCourseLibrary() {
     list.replaceChildren(...visible.map((id) => records.get(id)!.row));
     empty.hidden = visible.length > 0;
     orderHelp.hidden = visible.length < 2;
-    credit.hidden = !visible.includes(builtInId);
 
     const removed = preferences.order.filter((id) => preferences.removed.includes(id));
     removedSection.hidden = removed.length === 0;
@@ -285,4 +296,24 @@ export function setupCourseLibrary() {
   window.addEventListener('pageshow', (event) => {
     if (event.persisted) refresh();
   });
+
+  function activeCourses() {
+    const { order, removed, builtInDeleted } = readLibrary();
+    const courses = new Map(readImportedCourses().map((course) => [course.id, course]));
+    if (!builtInDeleted) {
+      const builtIn = readImportedCourse(builtInCourseId) ?? {
+        id: builtInCourseId,
+        kind: 'videos',
+        title: builtInTitle,
+        videos: systemDesign.lessons.map(({ videoId, title, duration, chapters }) => ({ videoId, title, duration, chapters: [...chapters] })),
+      };
+      courses.set(builtInId, builtIn);
+    }
+    return [...new Set([...order, builtInId, ...courses.keys()])].flatMap((id) => {
+      const course = courses.get(id);
+      return course && !removed.includes(id) && !deleting.has(id) ? [course] : [];
+    });
+  }
+
+  return { activeCourses, refresh };
 }

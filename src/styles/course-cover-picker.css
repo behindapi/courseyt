@@ -1,0 +1,60 @@
+.cover-picker-dialog {
+  --cover-picker-padding: clamp(14px, 3vw, 22px);
+  width: min(760px, calc(100% - 24px));
+  max-height: calc(100dvh - 24px);
+  padding: var(--cover-picker-padding);
+  overflow: hidden;
+  border-radius: var(--radius);
+  color: var(--ink);
+}
+.cover-picker-dialog::backdrop { background: rgb(10 10 18 / 58%); }
+.cover-picker-form {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: 12px;
+  max-height: calc(100dvh - 26px - 2 * var(--cover-picker-padding));
+}
+.cover-picker-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.cover-picker-heading h2 { font-size: clamp(17px, 3vw, 22px); font-weight: 600; }
+.cover-picker-heading button { flex: none; }
+.cover-picker-scroll { overflow: auto; overscroll-behavior: contain; margin-inline: -5px; padding: 5px; }
+.cover-presets {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.cover-preset {
+  position: relative;
+  display: grid;
+  gap: 7px;
+  align-content: start;
+  padding: 5px;
+  border: 1px solid var(--glass-control-edge);
+  border-radius: 10px;
+  background: var(--glass-wash) rgb(211 228 252 / 4%);
+  color: var(--muted);
+  cursor: pointer;
+}
+.cover-preset input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.cover-preset img { width: 100%; height: auto; border-radius: 5px; aspect-ratio: 16 / 9; object-fit: cover; }
+.cover-preset span { padding: 0 3px 3px; font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
+.cover-preset:hover { background-color: rgb(211 228 252 / 12%); color: var(--ink); }
+.cover-preset:has(:checked) { border-color: var(--accent-text); background-color: var(--glass-selected); color: var(--ink); }
+.cover-preset:has(:focus-visible) { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.cover-presets:disabled .cover-preset { cursor: wait; }
+.cover-picker-status { margin-bottom: 8px; }
+.cover-picker-status:empty { display: none; }
+.cover-picker-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.cover-picker-actions .primary-button { min-height: 44px; margin-inline-start: auto; }
+.cover-picker-actions .primary-button:disabled { opacity: .5; cursor: default; }
+
+@media (max-width: 600px) {
+  .cover-presets { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (max-width: 430px) {
+  .cover-presets { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

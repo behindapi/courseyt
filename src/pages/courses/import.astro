@@ -51,10 +51,15 @@ import { course, posterUrl } from '../../data/course';
   const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
 
   function showError(message: string, field?: HTMLElement) {
+    if (field) field.after(error);
+    else submit.before(error);
     error.textContent = message;
     error.hidden = false;
-    field?.setAttribute('aria-invalid', 'true');
-    field?.focus();
+    if (field) {
+      field.setAttribute('aria-invalid', 'true');
+      field.focus({ preventScroll: true });
+      field.parentElement?.scrollIntoView({ block: 'nearest' });
+    }
   }
 
   function updateChapterFields() {
