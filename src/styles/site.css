@@ -84,9 +84,9 @@ body:is(.catalog, .lesson) {
   }
   .cursor-light.is-active { opacity: 1; }
   .course-record .mo-cs__light,
-  .welcome-hero .preview-ground > .mo-cs__light { transition: opacity .22s ease-out; }
+  .welcome .preview-ground > .mo-cs__light { transition: opacity .22s ease-out; }
   .cursor-light.is-active ~ main .course-record .mo-cs__light,
-  .welcome-hero > .cursor-light.is-active ~ .welcome-inner .preview-ground > .mo-cs__light { opacity: .6; }
+  .welcome:has(.welcome-hero > .cursor-light.is-active) .preview-ground > .mo-cs__light { opacity: .6; }
 }
 [hidden] { display: none !important; }
 img { display: block; max-width: 100%; }
@@ -209,17 +209,20 @@ h1 { font-size: clamp(41px, 6.2vw, 86px); font-weight: 500; letter-spacing: -.06
   --glass-tint: rgb(16 24 38 / 46%);
   --glass-edge: rgb(192 218 241 / 30%);
   position: relative;
-  max-width: 765px;
+  max-width: 1120px;
   margin-inline: auto;
   border-radius: 12px 12px 0 0;
   overflow: hidden;
 }
-.preview-bar, .preview-bar span:first-child { display: flex; align-items: center; gap: 9px; }
+.preview-bar, .preview-bar-title { display: flex; align-items: center; gap: 9px; }
 .preview-bar { min-height: 42px; justify-content: space-between; border-bottom: 1px solid var(--line); padding: 0 16px; font-size: 12px; color: var(--muted); }
-.preview-grid { display: grid; grid-template-columns: minmax(0, 1.73fr) minmax(0, 1fr); }
-.preview-poster { position: relative; height: clamp(145px, 25vh, 225px); overflow: hidden; }
+.preview-bar-title { margin: 0; font: inherit; }
+.preview-grid { display: grid; grid-template-columns: minmax(0, 1fr) clamp(185px, 25%, 260px); }
+.preview-poster { position: relative; aspect-ratio: 16 / 9; overflow: hidden; }
 .poster { width: 100%; height: 100%; object-fit: cover; }
-.preview-play { position: absolute; display: grid; place-items: center; inset: 50% auto auto 50%; translate: -50% -50%; width: 51px; height: 51px; border-radius: 50%; color: var(--ink); background: var(--glass-wash) rgb(14 20 32 / 73%); border: 1px solid rgb(255 255 255 / 32%); box-shadow: var(--glass-sheen); }
+.preview-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: var(--glass-solid); }
+.preview-play { position: absolute; display: grid; place-items: center; inset: auto 8px 8px auto; width: 44px; height: 44px; padding: 0; border-radius: 50%; color: var(--ink); background: var(--glass-wash) rgb(14 20 32 / 73%); border: 1px solid rgb(255 255 255 / 32%); box-shadow: var(--glass-sheen); }
+.preview-play svg { display: block; }
 .preview-chapters { padding: 18px 15px; font-size: 12px; }
 .preview-chapters > p { font-weight: 700; margin-bottom: 12px; }
 .preview-chapters > div { font-size: 11px; color: var(--muted); line-height: 1.4; display: flex; justify-content: space-between; gap: 8px; padding: 12px 0; border-top: 1px solid var(--line); }
@@ -272,8 +275,12 @@ time { font-family: var(--mono); font-size: 12px; white-space: nowrap; color: va
 .profile-current { margin-inline-start: auto; color: var(--accent-text); }
 .course-library-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 20px; }
 .course-library-actions:has(.course-import-link) { column-gap: 12px; }
+.course-library-tools { display: flex; align-items: center; gap: 12px; }
 .backup-restore > p:not(.player-status) { color: var(--muted); line-height: 1.6; overflow-wrap: anywhere; }
 .backup-restore .primary-button:disabled { opacity: .5; cursor: default; }
+.suggested-section-title { margin-bottom: 18px; font-size: clamp(28px, 3.6vw, 46px); font-weight: 500; letter-spacing: -.045em; }
+.restore-suggestions { margin-top: clamp(26px, 5vw, 56px); }
+.restore-suggestions > p { margin: -8px 0 18px; color: var(--muted); font-size: 14px; line-height: 1.55; }
 @media (max-width: 430px) {
   .backup-restore .course-library-actions { display: grid; }
   .backup-restore .course-library-actions button { justify-content: center; }
@@ -553,9 +560,9 @@ button.playlist-remove:not(:disabled):is(:hover, :focus-visible) { color: #ffb4a
   .course-card { grid-template-columns: 1fr; }
   .card-image { min-height: 0; aspect-ratio: 16/9; }
   .card-copy { padding: 24px; }
+  .preview-ground { padding: 10px 8px 0; }
   .preview-grid { grid-template-columns: 1fr; }
   .preview-chapters { display: none; }
-  .preview-poster { height: clamp(150px, 26vh, 205px); }
   .lesson-intro .back-link { margin-top: -8px; }
 }
 @media (max-width: 430px) {

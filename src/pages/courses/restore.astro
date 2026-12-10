@@ -1,21 +1,27 @@
 ---
 import Icon from '../../components/Icon.astro';
+import SuggestedCourses from '../../components/SuggestedCourses.astro';
 import Site from '../../layouts/Site.astro';
 import { course } from '../../data/course';
 ---
-<Site page="catalog" title="Restore backup — courseyt" description="Restore saved courses and progress from a CourseYT backup."
+<Site page="catalog" title="Restore backup — courseyt" description="Restore saved courses and progress from a courseyt backup."
   image={course.cover.src}>
   <section class="hero content-hero" data-enter aria-labelledby="restore-title">
     <div class="wrap content-inner">
       <div class="page-intro backup-restore" hidden>
         <h1 id="restore-title">Restore backup<span class="title-dot">.</span></h1>
-        <p>Choose a CourseYT backup to restore into <strong data-restore-username></strong>. Existing progress and courses are kept.</p>
+        <p>Choose a courseyt backup to restore into <strong data-restore-username></strong>. Existing progress and courses are kept.</p>
         <div class="course-library-actions">
           <button class="primary-button" type="button" data-continue-to-library>Continue to library <Icon name="arrow" size={17} /></button>
           <button class="nav-link" type="button" data-restore-backup><Icon name="restore" size={18} /> Restore backup</button>
-          <input type="file" accept=".json,application/json" aria-label="Choose a CourseYT backup file" hidden />
+          <input type="file" accept=".json,application/json" aria-label="Choose a courseyt backup file" hidden />
         </div>
-        <p class="player-status" role="status"></p>
+        <p class="player-status" id="restore-status" role="status"></p>
+        <section class="restore-suggestions" aria-labelledby="restore-suggestions-title">
+          <h2 id="restore-suggestions-title" class="suggested-section-title">Suggested Courses</h2>
+          <p>Select courses to add when you continue to your library.</p>
+          <SuggestedCourses selectable />
+        </section>
       </div>
       <noscript><a class="nav-link" href="/courses/">Back to library</a></noscript>
     </div>
@@ -24,6 +30,7 @@ import { course } from '../../data/course';
 
 <script>
   import { setupBackupRestore } from '../../scripts/library-backup';
+  import { setupSuggestedCourses } from '../../scripts/suggested-courses';
   import { readUsername } from '../../scripts/username';
 
   const page = document.querySelector<HTMLElement>('.backup-restore')!;
@@ -34,12 +41,20 @@ import { course } from '../../data/course';
   } else {
     page.querySelector('[data-restore-username]')!.textContent = username;
     const continueButton = page.querySelector<HTMLButtonElement>('[data-continue-to-library]')!;
-    continueButton.addEventListener('click', () => location.replace('/courses/'));
+    const restoreButton = page.querySelector<HTMLButtonElement>('[data-restore-backup]')!;
+    const suggestions = setupSuggestedCourses(page.querySelector<HTMLElement>('[data-suggested-courses]')!, { defer: true });
+    continueButton.addEventListener('click', async () => {
+      if (continueButton.disabled) return;
+      restoreButton.disabled = continueButton.disabled = true;
+      if (await suggestions.saveSelection()) location.replace('/courses/');
+      else restoreButton.disabled = continueButton.disabled = false;
+    });
     setupBackupRestore(
-      page.querySelector('[data-restore-backup]')!,
+      restoreButton,
       page.querySelector('input[type="file"]')!,
-      page.querySelector('[role="status"]')!,
+      page.querySelector('#restore-status')!,
       continueButton,
+      suggestions.setBusy,
     );
     page.hidden = false;
   }

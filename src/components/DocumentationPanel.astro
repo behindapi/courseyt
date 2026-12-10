@@ -1,0 +1,31 @@
+---
+import PreviewHeader from './PreviewHeader.astro';
+
+interface Props {
+  id: string;
+  title: string;
+  split?: boolean;
+}
+
+const { id, title, split = false } = Astro.props;
+const titleId = `${id}-title`;
+---
+<section class="docs-panel" id={id} tabindex="-1" aria-labelledby={titleId}>
+  <div class="preview-ground docs-ground scroll-tilt" data-moment="cursor-spotlight" data-moment-opts='{"rest":[0.84,0.08]}'>
+    <div class="preview-frame docs-frame app-frame">
+      <PreviewHeader id={titleId} title={title} />
+      <div class:list={['docs-panel-content', { 'docs-panel-split': split }]}>
+        <slot />
+      </div>
+    </div>
+  </div>
+</section>
+
+<style>
+  .docs-panel { display: grid; min-width: 0; }
+  .docs-ground { display: grid; min-width: 0; padding: clamp(9px, 1.7vw, 24px); }
+  .docs-frame { display: grid; grid-template-rows: auto 1fr; width: 100%; border-radius: 12px; border-bottom: 1px solid var(--glass-edge); }
+  .docs-panel-content { padding: clamp(14px, 2vw, 28px); }
+  .docs-panel-split { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.4fr); gap: clamp(14px, 4vw, 54px); }
+  @media (max-width: 700px) { .docs-panel-split { grid-template-columns: minmax(0, 1fr); } }
+</style>

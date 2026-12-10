@@ -240,7 +240,8 @@ export function setupBackupExport(download: HTMLButtonElement, status: HTMLEleme
   });
 }
 
-export function setupBackupRestore(restore: HTMLButtonElement, input: HTMLInputElement, status: HTMLElement, continueButton: HTMLButtonElement) {
+export function setupBackupRestore(restore: HTMLButtonElement, input: HTMLInputElement, status: HTMLElement, continueButton: HTMLButtonElement,
+  onBusyChange?: (busy: boolean) => void) {
   restore.addEventListener('click', () => input.click());
   input.addEventListener('change', async () => {
     const file = input.files?.[0];
@@ -249,6 +250,7 @@ export function setupBackupRestore(restore: HTMLButtonElement, input: HTMLInputE
     restore.disabled = continueButton.disabled = true;
     status.textContent = 'Restoring library backup…';
     try {
+      onBusyChange?.(true);
       let backup: ParsedBackup | undefined;
       try {
         backup = await parseBackup(JSON.parse(await file.text()));
@@ -256,7 +258,7 @@ export function setupBackupRestore(restore: HTMLButtonElement, input: HTMLInputE
         // Invalid JSON is reported the same way as an invalid backup schema.
       }
       if (!backup) {
-        status.textContent = 'This file isn’t a valid CourseYT library backup.';
+        status.textContent = 'This file isn’t a valid courseyt library backup.';
         return;
       }
       const validatedBackup = backup;
@@ -279,6 +281,7 @@ export function setupBackupRestore(restore: HTMLButtonElement, input: HTMLInputE
       status.textContent = 'The backup couldn’t be restored. Check that browser storage is available and has space.';
     } finally {
       restore.disabled = continueButton.disabled = false;
+      onBusyChange?.(false);
     }
   });
 }

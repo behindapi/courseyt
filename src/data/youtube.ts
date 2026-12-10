@@ -4,6 +4,10 @@ export const videoIdPattern = /^[A-Za-z0-9_-]{11}$/;
 export const playlistIdPattern = /^[A-Za-z0-9_-]{2,}$/;
 export const maxYouTubeQueryLength = 200;
 
+export function playlistWatchUrl(playlistId: string) {
+  return `https://www.youtube.com/playlist?list=${playlistId}`;
+}
+
 export interface YouTubeSearchResult {
   videoId: string;
   title: string;

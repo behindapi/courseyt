@@ -2,6 +2,9 @@
 import '../styles/welcome.css';
 import Site from '../layouts/Site.astro';
 import Icon from '../components/Icon.astro';
+import PreviewHeader from '../components/PreviewHeader.astro';
+import ProductDocumentation from '../components/ProductDocumentation.astro';
+import SuggestedCourses from '../components/SuggestedCourses.astro';
 import { maxUsernameLength } from '../scripts/profile-storage';
 ---
 <Site page="welcome" title="courseyt — YouTube courses" description="Learn from YouTube videos organized into chapters."
@@ -22,46 +25,138 @@ import { maxUsernameLength } from '../scripts/profile-storage';
         <h1 id="welcome-title">YouTube courses<br /><em>at your own pace.</em></h1>
         <p>Jump straight to the chapter you want to watch.</p>
         <form id="welcome-form" class="welcome-form">
-          <label for="username">Username</label>
-          <div class="form-row">
-            <input id="username" type="text" autocomplete="nickname" maxlength={maxUsernameLength} aria-describedby="username-error" required />
-            <button class="primary-button" type="submit">Continue <Icon name="arrow" size={17} /></button>
+          <div data-profile-fields>
+            <label for="username">Username</label>
+            <div class="form-row">
+              <input id="username" type="text" autocomplete="nickname" maxlength={maxUsernameLength} aria-describedby="username-error" required />
+              <button class="primary-button" type="submit">Continue <Icon name="arrow" size={17} /></button>
+            </div>
+            <p id="username-error" class="field-error" role="status" hidden></p>
           </div>
-          <p id="username-error" class="field-error" role="status" hidden></p>
           <a class="nav-link welcome-library-link" href="/courses/" data-return-to-library hidden>Back to library</a>
           <noscript><a href="/courses/">Open the course catalog</a></noscript>
         </form>
-        <p class="product-credit">A <a href="https://github.com/behindapi">behindapi</a> product</p>
       </div>
       <div class="course-preview" id="course-preview" role="region" aria-labelledby="course-preview-title" tabindex="-1">
-        <div class="preview-ground" data-moment="cursor-spotlight">
+        <div class="preview-ground scroll-tilt" data-moment="cursor-spotlight">
           <div class="preview-frame app-frame">
-            <div class="preview-bar"><span id="course-preview-title"><Icon name="chapters" size={16} /> Course preview</span><span>NASA</span></div>
+            <PreviewHeader id="course-preview-title" title="Course preview" heading={false} />
             <div class="preview-grid">
               <div class="preview-poster">
-                <img class="poster" src="/images/webb-640.webp" srcset="/images/webb-640.webp 640w, /images/webb-1280.webp 1280w"
-                  sizes="(max-width: 610px) calc(100vw - 48px), 490px" width="1280" height="720"
-                  alt="Orange clouds and blue stars in the Carina Nebula" fetchpriority="high" decoding="async" />
-                <span class="preview-play"><Icon name="play" size={24} /></span>
+                <video id="course-preview-video" class="preview-video" src="/videos/course-preview.mp4"
+                  poster="/videos/course-preview.webp" width="1280" height="720" preload="metadata"
+                  aria-label="Course library walkthrough" muted loop playsinline controls></video>
+                <button class="preview-play" type="button" aria-controls="course-preview-video" aria-label="Play course preview" hidden>
+                  <span data-preview-play><Icon name="play" size={20} /></span>
+                  <span data-preview-pause hidden><Icon name="pause" size={20} /></span>
+                </button>
               </div>
               <div class="preview-chapters">
-                <p>Webb’s first images</p>
-                <div><span>The first images</span><time datetime="PT0S">0:00</time></div>
-                <div><span>More from Webb’s first look</span><time datetime="PT1M">1:00</time></div>
+                <p>Course library walkthrough</p>
+                <div><span>Import a course</span><time datetime="PT10S">0:10</time></div>
+                <div><span>Open a lesson</span><time datetime="PT28S">0:28</time></div>
               </div>
             </div>
           </div>
         </div>
-        <footer class="image-credit">
-          <a href="https://esawebb.org/images/weic2205a/">Image credit · NASA, ESA, CSA, STScI</a>
-        </footer>
       </div>
     </div>
   </section>
+  <section class="popular-courses" id="courses" tabindex="-1" aria-labelledby="popular-courses-title">
+    <div class="wrap popular-inner">
+      <div class="preview-ground popular-shelf scroll-tilt" data-moment="cursor-spotlight" data-moment-opts='{"rest":[0.84,0.08]}'>
+        <div class="preview-frame popular-frame app-frame">
+          <PreviewHeader id="popular-courses-title" title="Popular courses" />
+          <div class="popular-grid">
+            <div class="popular-description">
+              <p>Explore curated YouTube playlists or add them to your courseyt library.</p>
+              <a class="back-link" href="/courses/suggested/">Browse suggested courses <Icon name="arrow" size={16} /></a>
+            </div>
+            <SuggestedCourses variant="homepage" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <ProductDocumentation />
 </Site>
 
 <script>
+  import { productSections } from '../data/product-sections';
   import { createProfileForNavigation, listProfiles, maxProfiles } from '../scripts/profile-storage';
+
+  const coursePreview = document.querySelector<HTMLElement>('#course-preview')!;
+  const welcomeHero = document.querySelector<HTMLElement>('.welcome-hero')!;
+  const popularSection = document.querySelector<HTMLElement>('.popular-courses')!;
+  const popularPreview = popularSection.querySelector<HTMLElement>('.popular-inner')!;
+  const tiltPanels = [
+    { anchor: coursePreview, section: welcomeHero },
+    { anchor: popularPreview, section: popularSection },
+    ...Array.from(document.querySelectorAll<HTMLElement>('.docs-panel'), (panel) => ({
+      anchor: panel,
+      section: panel,
+    })),
+  ];
+  const previewVideo = document.querySelector<HTMLVideoElement>('#course-preview-video')!;
+  const previewButton = document.querySelector<HTMLButtonElement>('.preview-play')!;
+  const previewPlayIcon = previewButton.querySelector<HTMLElement>('[data-preview-play]')!;
+  const previewPauseIcon = previewButton.querySelector<HTMLElement>('[data-preview-pause]')!;
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  let tiltFrameRequest = 0;
+
+  function updatePanelTilts() {
+    tiltFrameRequest = 0;
+    if (reducedMotion.matches) return;
+
+    const { clientHeight } = document.documentElement;
+    const scrollTop = window.scrollY;
+    const tilts = tiltPanels.map(({ anchor, section }) => {
+      const anchorBox = anchor.getBoundingClientRect();
+      const top = anchorBox.top + scrollTop;
+      const start = Math.max(0, top - clientHeight);
+      const sectionEnd = (section === anchor ? anchorBox : section.getBoundingClientRect()).bottom + scrollTop - clientHeight;
+      const end = Math.min(sectionEnd, top - clientHeight * .48);
+      const progress = end > start ? Math.min(1, Math.max(0, (scrollTop - start) / (end - start))) : 1;
+      return 1 - progress * progress * (3 - 2 * progress);
+    });
+    tiltPanels.forEach(({ anchor }, index) => anchor.style.setProperty('--preview-tilt', tilts[index].toFixed(4)));
+  }
+
+  function queuePanelTilts() {
+    if (!tiltFrameRequest && !reducedMotion.matches) {
+      tiltFrameRequest = requestAnimationFrame(updatePanelTilts);
+    }
+  }
+
+  window.addEventListener('scroll', queuePanelTilts, { passive: true });
+  window.addEventListener('resize', queuePanelTilts);
+  window.addEventListener('pageshow', queuePanelTilts);
+  reducedMotion.addEventListener('change', queuePanelTilts);
+  const tiltObserver = new ResizeObserver(queuePanelTilts);
+  for (const { section } of tiltPanels) tiltObserver.observe(section);
+  updatePanelTilts();
+
+  function updatePreviewButton() {
+    previewButton.setAttribute('aria-label', previewVideo.paused ? 'Play course preview' : 'Pause course preview');
+    previewButton.hidden = previewVideo.error !== null;
+    previewPlayIcon.hidden = !previewVideo.paused;
+    previewPauseIcon.hidden = previewVideo.paused;
+  }
+
+  function playPreview() {
+    void previewVideo.play().catch(updatePreviewButton);
+  }
+
+  previewVideo.addEventListener('play', updatePreviewButton);
+  previewVideo.addEventListener('pause', updatePreviewButton);
+  previewVideo.addEventListener('error', updatePreviewButton);
+  previewButton.addEventListener('click', () => {
+    if (previewVideo.paused) playPreview();
+    else previewVideo.pause();
+  });
+  previewVideo.controls = false;
+  updatePreviewButton();
+  if (!reducedMotion.matches) playPreview();
 
   const form = document.querySelector<HTMLFormElement>('#welcome-form')!;
   const input = document.querySelector<HTMLInputElement>('#username')!;
@@ -69,6 +164,8 @@ import { maxUsernameLength } from '../scripts/profile-storage';
   const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
   const library = form.querySelector<HTMLAnchorElement>('[data-return-to-library]')!;
   const addingProfile = new URLSearchParams(location.search).get('profile') === 'add';
+  const readingProduct = ['#main', '#course-preview'].includes(location.hash) ||
+    productSections.some(({ id }) => location.hash === `#${id}`);
 
   function showError(message: string) {
     error.textContent = message;
@@ -93,7 +190,14 @@ import { maxUsernameLength } from '../scripts/profile-storage';
     }
   } else {
     try {
-      if (listProfiles().length) location.replace('/courses/');
+      if (listProfiles().length) {
+        if (!readingProduct) location.replace('/courses/');
+        else {
+          form.querySelector<HTMLElement>('[data-profile-fields]')!.hidden = true;
+          library.hidden = false;
+          for (const link of document.querySelectorAll<HTMLAnchorElement>('a[href="#username"]')) link.href = '/courses/';
+        }
+      }
     } catch {
       // The public catalog remains available when storage is restricted.
     }

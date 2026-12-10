@@ -1,0 +1,49 @@
+---
+import Article from '../layouts/Article.astro';
+
+const sections = [
+  { id: 'profiles', label: 'Profiles' },
+  { id: 'import-courses', label: 'Import courses' },
+  { id: 'chapters-and-progress', label: 'Chapters and progress' },
+  { id: 'manage-library', label: 'Manage your library' },
+  { id: 'backup-and-restore', label: 'Backup and restore' },
+  { id: 'playback-help', label: 'Playback help' },
+];
+---
+<Article title="Documentation" description="Set up a courseyt profile, build a course from YouTube, and keep your progress when you move to another browser." sections={sections}>
+  <section aria-labelledby="profiles">
+    <h2 id="profiles" tabindex="-1">{sections[0].label}</h2>
+    <p>Enter a username on the <a href="/?profile=add">profile setup page</a>. Then choose <strong>Restore backup</strong> if you have a backup file, or <strong>Continue to library</strong> to get started. Each browser can hold up to two profiles with separate libraries and progress. Use the profile menu in the course library to switch between them.</p>
+  </section>
+  <section aria-labelledby="import-courses">
+    <h2 id="import-courses" tabindex="-1">{sections[1].label}</h2>
+    <ol>
+      <li>Open <a href="/courses/import/">Import a course</a> and paste one public YouTube playlist URL by itself, or paste one YouTube video URL per line.</li>
+      <li>Name the course. For a list of videos, you can add chapters for the first video with one timestamp and title per line, such as <code>0:00 Introduction</code>.</li>
+      <li>Select <strong>Import course</strong> to save it to your library.</li>
+    </ol>
+    <p>You can also open <a href="/courses/suggested/">Suggested courses</a> and use the plus button on a course to add it to your active profile.</p>
+  </section>
+  <section aria-labelledby="chapters-and-progress">
+    <h2 id="chapters-and-progress" tabindex="-1">{sections[2].label}</h2>
+    <p>Open a lesson and select a chapter to jump to its timestamp. The player saves your watch position in this browser so you can pick up where you left off. Use <strong>Mark as complete</strong> when you finish a video.</p>
+  </section>
+  <section aria-labelledby="manage-library">
+    <h2 id="manage-library" tabindex="-1">{sections[3].label}</h2>
+    <p>In the <a href="/courses/">course library</a>, drag a course by its handle or focus the handle and use the arrow keys to reorder it. Use the cover control to change its image. To recover a course you removed, find it under <strong>Recently removed</strong> and choose its restore control.</p>
+  </section>
+  <section aria-labelledby="backup-and-restore">
+    <h2 id="backup-and-restore" tabindex="-1">{sections[4].label}</h2>
+    <ol>
+      <li>Switch to the profile you want to back up. Select <strong>Export backup</strong> in the course library and keep the downloaded JSON file.</li>
+      <li>In the destination browser, create or select a profile. Choose <strong>Restore backup</strong> during setup or from the profile menu, then select the JSON file.</li>
+      <li>Open the library to check the restored courses and progress. Restore merges data into the active profile and keeps matching courses already in it.</li>
+    </ol>
+    <p>Keep a separate backup for each profile you want to move. Export before clearing site data or switching browsers.</p>
+  </section>
+  <section aria-labelledby="playback-help">
+    <h2 id="playback-help" tabindex="-1">{sections[5].label}</h2>
+    <p>If a playlist opens without a video list, try <strong>Load videos</strong>. If video titles or runtimes are missing, try <strong>Refresh details</strong> when available. Automatic details depend on the site’s YouTube API configuration.</p>
+    <p>If YouTube blocks a video from playing in the lesson, use <strong>Watch on YouTube</strong> under the player. If you <a href="mailto:behindapi@gmail.com">report a playback issue</a>, include the YouTube link and your browser.</p>
+  </section>
+</Article>

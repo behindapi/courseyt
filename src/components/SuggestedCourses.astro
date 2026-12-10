@@ -1,0 +1,135 @@
+---
+import Icon from './Icon.astro';
+import { suggestedCourses } from '../data/suggested-courses';
+import { playlistWatchUrl } from '../data/youtube';
+
+interface Props {
+  selectable?: boolean;
+  variant?: 'homepage' | 'default';
+}
+
+const { selectable = false, variant = 'default' } = Astro.props;
+const homepage = variant === 'homepage';
+const CardContent = homepage ? 'a' : 'div';
+const courses = [...suggestedCourses];
+if (homepage) {
+  const featured = courses.findIndex(({ playlistId }) => playlistId === 'PLui3EUkuMTPgZcV0QhQrOcwMPcBCcd_Q1');
+  if (featured > 0) [courses[0], courses[featured]] = [courses[featured], courses[0]];
+}
+---
+<div class:list={{ 'suggested-home': homepage }} data-suggested-courses={selectable ? '' : undefined}>
+  {selectable && (
+    <>
+      <p class="player-status suggested-guest" data-suggested-guest hidden><a class="back-link" href="/#username">Create a profile to add courses <Icon name="arrow" size={16} /></a></p>
+      <p class="player-status suggested-status" data-suggested-status role="status"></p>
+    </>
+  )}
+  <ul class="suggested-grid">
+    {courses.map(({ cover, playlistId, title }) => (
+      <li class="suggested-card">
+        <CardContent class="suggested-content" {...homepage ? {
+          href: playlistWatchUrl(playlistId), target: '_blank', rel: 'noopener',
+          'aria-label': `${title} (opens on YouTube in a new tab)`,
+        } : {}}>
+          <img class="suggested-cover" src={cover} alt="" width="640" height="360" loading="lazy" decoding="async" />
+          <div class="suggested-caption">
+            <p>{title}</p>
+            {homepage ? <Icon name="external" size={16} /> : selectable && (
+              <button class="icon-button suggested-add" type="button" data-suggested-add={playlistId}
+                aria-label={`Add ${title} to your library`} title={`Add ${title} to your library`} hidden>
+                <span data-suggested-plus><Icon name="plus" size={20} /></span>
+                <span data-suggested-check hidden><Icon name="check" size={20} /></span>
+              </button>
+            )}
+          </div>
+        </CardContent>
+      </li>
+    ))}
+  </ul>
+</div>
+
+<style>
+  .suggested-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: clamp(12px, 2vw, 24px);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .suggested-card {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    overflow: hidden;
+    border: 1px solid var(--glass-edge);
+    border-radius: var(--radius);
+    background: var(--glass-wash) var(--surface);
+    box-shadow: var(--glass-sheen);
+  }
+
+  .suggested-content { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+  .suggested-cover { width: 100%; height: auto; aspect-ratio: 16 / 9; object-fit: cover; }
+  .suggested-caption { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: 12px; min-height: 68px; padding: 12px 14px; }
+  .suggested-caption p { font-size: clamp(14px, 1.5vw, 17px); font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+  .suggested-add { flex: none; }
+  .suggested-add svg { display: block; }
+  .suggested-add:has([data-suggested-check]:not([hidden])) { color: var(--accent-text); }
+  .suggested-add[aria-disabled='true'] { cursor: default; }
+  .suggested-status:not(:empty) { margin-bottom: 12px; }
+  .suggested-guest { margin-bottom: 12px; }
+
+  @media (max-width: 820px) { .suggested-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 580px) { .suggested-grid { grid-template-columns: minmax(0, 1fr); } }
+
+  .suggested-home .suggested-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: clamp(10px, 1.25vw, 18px);
+  }
+
+  .suggested-home .suggested-card {
+    border-color: rgb(192 218 241 / 18%);
+    border-radius: 12px;
+    background: linear-gradient(145deg, rgb(148 182 214 / 9%), transparent 65%) rgb(13 20 32 / 76%);
+  }
+  .suggested-home .suggested-card:has(> .suggested-content:focus-visible) { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+  .suggested-home .suggested-content:focus-visible { outline: none; }
+  .suggested-home .suggested-caption svg { flex: none; color: var(--muted); }
+
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    .suggested-home .suggested-card { transition: transform .18s ease, border-color .18s ease; }
+    .suggested-home .suggested-card:hover { transform: translateY(-2px); border-color: var(--accent-text); }
+  }
+
+  .suggested-home .suggested-card:first-child { grid-area: span 2 / span 2; }
+  .suggested-home .suggested-cover { filter: saturate(.86); }
+  .suggested-home .suggested-caption { min-height: 54px; padding: 10px 13px; }
+  .suggested-home .suggested-caption p { font-size: clamp(13px, 1.2vw, 16px); font-weight: 500; }
+  .suggested-home .suggested-card:first-child .suggested-caption { padding: clamp(14px, 2vw, 25px); }
+  .suggested-home .suggested-card:first-child p {
+    font-size: clamp(21px, 2.35vw, 34px);
+    letter-spacing: -.045em;
+    line-height: 1.15;
+  }
+
+  @media (max-width: 980px) {
+    .suggested-home .suggested-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
+
+  @media (max-width: 720px) {
+    .suggested-home .suggested-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .suggested-home .suggested-card:first-child { grid-row: span 1; }
+  }
+
+  @media (max-width: 580px) {
+    .suggested-home .suggested-grid { grid-template-columns: minmax(0, 1fr); }
+    .suggested-home .suggested-card:first-child { grid-column: auto; }
+    .suggested-home .suggested-card:not(:first-child) .suggested-content {
+      display: grid;
+      grid-template-columns: minmax(0, 37%) minmax(0, 1fr);
+    }
+    .suggested-home .suggested-card:not(:first-child) .suggested-cover { height: 100%; }
+    .suggested-home .suggested-caption { padding: 8px 10px; }
+  }
+</style>

@@ -1,5 +1,6 @@
 import { profileStorage, profileStorageKey } from './profile-storage';
 import { course as systemDesign } from '../data/course';
+import { suggestedCourses } from '../data/suggested-courses';
 import { importedCardDetails } from './course-card-details';
 import { deleteCourseCover, loadVideoCover, setupCoverPicker } from './course-covers';
 import { deleteCourseMetadata, importDetailsNotice, refreshCourseDetails, YouTubeDetailsError } from './course-metadata';
@@ -43,7 +44,8 @@ function renderImportedCard(row: HTMLElement, course: ImportedCourse, { updateCo
   else playlistLink.removeAttribute('href');
   if (updateCover) {
     const defaultCover = row.querySelector<HTMLImageElement>('[data-default-imported-cover]')!;
-    void loadVideoCover(defaultCover, course.videos?.[0]?.videoId);
+    const suggestedCover = suggestedCourses.find((suggestion) => suggestion.playlistId === playlistId)?.cover;
+    void loadVideoCover(defaultCover, course.videos?.[0]?.videoId, suggestedCover);
   }
 }
 

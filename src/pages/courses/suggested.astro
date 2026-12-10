@@ -1,0 +1,24 @@
+---
+import Icon from '../../components/Icon.astro';
+import SuggestedCourses from '../../components/SuggestedCourses.astro';
+import { course } from '../../data/course';
+import Site from '../../layouts/Site.astro';
+---
+<Site page="catalog" title="Suggested Courses — courseyt" description="Browse suggested YouTube courses for your library."
+  image={course.cover.src}>
+  <section class="hero content-hero" data-enter aria-labelledby="suggested-title">
+    <div class="wrap content-inner">
+      <div class="page-intro">
+        <a class="back-link" href="/courses/"><Icon name="back" size={17} /> Back to library</a>
+        <h1 id="suggested-title">Suggested Courses<span class="title-dot">.</span></h1>
+      </div>
+      <SuggestedCourses selectable />
+    </div>
+  </section>
+</Site>
+
+<script>
+  import { setupSuggestedCourses } from '../../scripts/suggested-courses';
+
+  setupSuggestedCourses(document.querySelector<HTMLElement>('[data-suggested-courses]')!);
+</script>

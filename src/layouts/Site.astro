@@ -1,12 +1,13 @@
 ---
 import Icon from '../components/Icon.astro';
+import SiteFooter from '../components/SiteFooter.astro';
 import '../styles/site.css';
 
 interface Props {
   title: string;
   description: string;
   image: string;
-  page: 'welcome' | 'catalog' | 'lesson';
+  page: 'welcome' | 'catalog' | 'lesson' | 'article';
 }
 
 const { title, description, image, page } = Astro.props;
@@ -34,11 +35,11 @@ const { title, description, image, page } = Astro.props;
     <slot name="head" />
   </head>
   <body class={page}>
-    {page !== 'welcome' && <div class="cursor-light" aria-hidden="true"></div>}
+    {(page === 'catalog' || page === 'lesson') && <div class="cursor-light" aria-hidden="true"></div>}
     <header class="nav site-header">
       <a href="#main" class="skip-link">Skip to content</a>
       <div class="wrap header-inner">
-        <a class="wordmark" href={page === 'welcome' ? '/' : '/courses/'} aria-label="courseyt home">
+        <a class="wordmark" href={page === 'article' ? '/#main' : page === 'welcome' ? '/' : '/courses/'} aria-label="courseyt home">
           <img class="brand-icon" src="/mark.svg" alt="" width="26" height="26" />
           <span>course<span class="wordmark-accent">yt</span></span>
         </a>
@@ -60,13 +61,14 @@ const { title, description, image, page } = Astro.props;
       </div>
     </header>
     <main id="main" tabindex="-1"><slot /></main>
+    <SiteFooter showStart={page === 'welcome'} />
   </body>
 </html>
 <script>
   import { setupCursorLight } from '../scripts/cursor-light';
   import { initializeProfileStorage } from '../scripts/profile-storage';
 
-  initializeProfileStorage();
+  if (!document.body.classList.contains('article')) initializeProfileStorage();
 
   const cursorLight = document.querySelector<HTMLElement>('.cursor-light');
   if (cursorLight) setupCursorLight(cursorLight);

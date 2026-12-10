@@ -1,0 +1,23 @@
+---
+import Article from '../layouts/Article.astro';
+
+const sections = [
+  { id: 'what-courseyt-does', label: 'What courseyt does' },
+  { id: 'your-library', label: 'Your library' },
+  { id: 'behindapi', label: 'About behindapi' },
+];
+---
+<Article title="About courseyt" description="courseyt helps you organize YouTube videos and playlists into courses you can work through at your own pace." sections={sections}>
+  <section aria-labelledby="what-courseyt-does">
+    <h2 id="what-courseyt-does" tabindex="-1">{sections[0].label}</h2>
+    <p>Bring a public playlist or a list of videos into one course, or pick a playlist from <a href="/courses/suggested/">Suggested courses</a>. Open a lesson, jump to a chapter when timestamps are available, and track which videos you’ve finished. Videos play through YouTube’s embedded player.</p>
+  </section>
+  <section aria-labelledby="your-library">
+    <h2 id="your-library" tabindex="-1">{sections[1].label}</h2>
+    <p>Your profile, saved courses, and progress live in this browser. Use a backup to move a profile’s library and progress to another browser. The <a href="/docs/#backup-and-restore">backup and restore guide</a> walks through both steps.</p>
+  </section>
+  <section aria-labelledby="behindapi">
+    <h2 id="behindapi" tabindex="-1">{sections[2].label}</h2>
+    <p>courseyt is a behindapi product. You can <a href="https://github.com/behindapi/courseyt">view the source on GitHub</a> or <a href="mailto:behindapi@gmail.com">email behindapi</a> with feedback, bug reports, or playlist suggestions.</p>
+  </section>
+</Article>

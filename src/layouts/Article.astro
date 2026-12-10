@@ -1,0 +1,107 @@
+---
+import Icon from '../components/Icon.astro';
+import Site from './Site.astro';
+import { course } from '../data/course';
+
+interface Props {
+  title: string;
+  description: string;
+  sections: { id: string; label: string }[];
+}
+
+const { title, description, sections } = Astro.props;
+---
+<Site page="article" title={`${title} — courseyt`} description={description} image={course.cover.src}>
+  <div class="article-shell wrap">
+    <article aria-labelledby="article-title">
+      <header class="article-intro hero page-intro" data-enter>
+        <a class="back-link" href="/#main"><Icon name="back" size={16} /> Home</a>
+        <h1 id="article-title">{title}<span class="title-dot" aria-hidden="true">.</span></h1>
+        <p>{description}</p>
+      </header>
+
+      <div class="article-grid">
+        <nav class="article-contents" aria-labelledby="article-contents-title">
+          <h2 id="article-contents-title"><Icon name="chapters" size={16} /> On this page</h2>
+          <ul>
+            {sections.map(({ id, label }) => <li><a href={`#${id}`}>{label}</a></li>)}
+          </ul>
+        </nav>
+        <div class="article-body"><slot /></div>
+      </div>
+    </article>
+  </div>
+</Site>
+
+<style>
+  :global(body.article) {
+    background: radial-gradient(ellipse 58rem 30rem at 24% 0%, #282331, transparent 82%), var(--bg);
+  }
+
+  .article-shell { max-width: 1040px; padding-block: var(--header) clamp(56px, 8vw, 112px); }
+  .article-intro {
+    min-height: 0;
+    padding-block: clamp(20px, 4vw, 60px) clamp(28px, 5vw, 56px);
+    border-bottom: 1px solid var(--glass-edge);
+  }
+  .article-intro h1 { margin-block: 13px 16px; font-size: clamp(38px, 6vw, 72px); overflow-wrap: anywhere; }
+  .article-intro > p { max-width: 56ch; }
+  .article-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(185px, 230px);
+    gap: clamp(28px, 6vw, 80px);
+    padding-top: clamp(24px, 4vw, 48px);
+    align-items: start;
+  }
+  .article-contents {
+    grid-area: 1 / 2;
+    position: sticky;
+    top: var(--header);
+    border: 1px solid var(--glass-edge);
+    border-radius: var(--radius);
+    background: var(--glass-wash), var(--glass-tint);
+    box-shadow: var(--glass-sheen);
+  }
+  .article-contents h2 {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    padding: 14px 16px;
+    border-bottom: 1px solid var(--glass-divider);
+    color: var(--subtle);
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .article-contents ul { list-style: none; margin: 0; padding: 4px 8px 8px; }
+  .article-contents a {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 6px 8px;
+    border-radius: 8px;
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.4;
+  }
+  .article-contents a:is(:hover, :focus-visible) { background: var(--glass-selected); color: var(--ink); }
+  .article-contents a:focus-visible { outline-offset: -2px; }
+  .article-body { grid-area: 1 / 1; min-width: 0; font-size: 16px; line-height: 1.75; color: var(--muted); }
+  .article-body :global(section + section) { margin-top: 32px; padding-top: 28px; border-top: 1px solid var(--glass-divider); }
+  .article-body :global(h2) { color: var(--ink); margin-bottom: 10px; font-size: clamp(22px, 3vw, 28px); line-height: 1.25; letter-spacing: -.035em; }
+  .article-body :global(h2:focus-visible) { outline-offset: 6px; }
+  .article-body :global(p + p) { margin-top: 12px; }
+  .article-body :global(ol) { padding-inline-start: 24px; }
+  .article-body :global(li + li) { margin-top: 6px; }
+  .article-body :global(strong) { color: var(--ink); font-weight: 600; }
+  .article-body :global(a) { color: var(--accent-text); text-decoration: underline; text-underline-offset: .2em; }
+  .article-body :global(a:hover) { color: var(--ink); }
+  .article-body :global(code) { font: .875em var(--mono); }
+
+  @media (max-width: 760px), (max-height: 540px) {
+    .article-contents { position: static; }
+  }
+  @media (max-width: 760px) {
+    .article-grid { grid-template-columns: minmax(0, 1fr); }
+    .article-contents, .article-body { grid-area: auto; }
+  }
+</style>

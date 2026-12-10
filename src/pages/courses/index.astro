@@ -27,9 +27,14 @@ const hours = Math.round(course.lessons.reduce((total, lesson) => total + lesson
         <h1 id="catalog-title">Course library<span class="title-dot">.</span></h1>
         <div class="course-library-actions">
           <a class="primary-button course-import-link" href="/courses/import/">Import a course <Icon name="arrow" size={17} /></a>
-          <button class="icon-button" type="button" data-export-backup aria-label="Export backup" title="Export backup" hidden>
-            <Icon name="file-export" size={20} />
-          </button>
+          <div class="course-library-tools">
+            <button class="icon-button" type="button" data-export-backup aria-label="Export backup" title="Export backup" hidden>
+              <Icon name="file-export" size={20} />
+            </button>
+            <a class="icon-button" href="/courses/suggested/" aria-label="Browse suggested courses" title="Suggested Courses">
+              <Icon name="plus" size={20} />
+            </a>
+          </div>
         </div>
         <p class="player-status" id="library-status" role="status"></p>
       </div>

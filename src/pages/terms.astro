@@ -1,0 +1,35 @@
+---
+import Article from '../layouts/Article.astro';
+
+const sections = [
+  { id: 'using-courseyt', label: 'Using courseyt' },
+  { id: 'youtube-content', label: 'YouTube and creator content' },
+  { id: 'your-library', label: 'Your library and backups' },
+  { id: 'availability', label: 'Availability' },
+  { id: 'contact', label: 'Contact' },
+];
+---
+<Article title="Terms of use" description="The terms for using courseyt to organize and watch YouTube videos." sections={sections}>
+  <section aria-labelledby="using-courseyt">
+    <h2 id="using-courseyt" tabindex="-1">{sections[0].label}</h2>
+    <p>courseyt is a behindapi product for organizing YouTube links into courses, navigating chapters, and tracking progress. Use it lawfully and respect the rights of creators and other users.</p>
+    <p>The courseyt software is available under the MIT License. The license covers the software. Videos and other third-party material remain subject to their respective rights and terms.</p>
+  </section>
+  <section aria-labelledby="youtube-content">
+    <h2 id="youtube-content" tabindex="-1">{sections[1].label}</h2>
+    <p>By using courseyt, you agree to be bound by the <a href="https://www.youtube.com/t/terms">YouTube Terms of Service</a>. Use links and custom cover images you have permission to use, and respect YouTube’s playback restrictions.</p>
+    <p>Videos play in YouTube’s embedded player. A creator or YouTube can change, remove, or restrict a video or playlist. Where a lesson offers <strong>Watch on YouTube</strong>, you can use it to try playing the video on YouTube directly.</p>
+  </section>
+  <section aria-labelledby="your-library">
+    <h2 id="your-library" tabindex="-1">{sections[2].label}</h2>
+    <p>Your courses and progress are saved in the browser you use. Clearing site data, removing a profile, or switching devices can affect access to your saved library. Use <strong>Export backup</strong> to keep a copy before making those changes. See the <a href="/docs/#backup-and-restore">backup and restore guide</a> for instructions.</p>
+  </section>
+  <section aria-labelledby="availability">
+    <h2 id="availability" tabindex="-1">{sections[3].label}</h2>
+    <p>Search, automatic video details, and playback depend on YouTube and on how the site is configured. Features may change or be temporarily unavailable. courseyt does not guarantee that a specific video or playlist will remain available.</p>
+  </section>
+  <section aria-labelledby="contact">
+    <h2 id="contact" tabindex="-1">{sections[4].label}</h2>
+    <p>For questions about these terms, contact <a href="mailto:behindapi@gmail.com">behindapi@gmail.com</a>. The <a href="/privacy/">Privacy policy</a> explains how courseyt handles browser data and uses YouTube services.</p>
+  </section>
+</Article>

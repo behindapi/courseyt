@@ -1,0 +1,112 @@
+---
+import Icon from './Icon.astro';
+import DocumentationPanel from './DocumentationPanel.astro';
+---
+<div class="product-docs">
+  <div class="wrap docs-inner">
+    <DocumentationPanel id="features" title="Features">
+      <div class="docs-heading">
+        <p>Use YouTube videos to build a library you can learn from at your own pace.</p>
+      </div>
+      <div class="docs-features">
+        <article>
+          <Icon name="chapters" size={22} />
+          <h3>Import or save videos</h3>
+          <p>Import a public playlist or a list of videos. When YouTube search is available, save results to an existing course or start a new one.</p>
+        </article>
+        <article>
+          <Icon name="play" size={22} />
+          <h3>Jump to a chapter</h3>
+          <p>Open a chapter to seek to its timestamp. When chapter information is available, courseyt can show it alongside the player.</p>
+        </article>
+        <article>
+          <Icon name="check" size={22} />
+          <h3>Pick up where you left off</h3>
+          <p>courseyt saves your watch position and completed videos in this browser, separately for each profile.</p>
+        </article>
+      </div>
+    </DocumentationPanel>
+
+    <DocumentationPanel id="how-it-works" title="How it works" split>
+      <div class="docs-heading">
+        <a class="back-link" href="#course-preview">Watch the walkthrough <Icon name="arrow" size={17} /></a>
+      </div>
+      <ol class="docs-steps">
+        <li><strong>Create a profile.</strong> Enter a username, then choose whether to restore a backup or continue to the library.</li>
+        <li><strong>Choose a course.</strong> Add one from Suggested courses or import your own YouTube links.</li>
+        <li><strong>Start watching.</strong> Open a lesson, use its chapters, and mark videos complete as you go.</li>
+      </ol>
+    </DocumentationPanel>
+
+    <div class="docs-pair">
+      <DocumentationPanel id="course-library" title="Course library">
+        <div class="docs-heading">
+          <p>Reorder your courses, change their covers, and continue from the videos you last watched. You can bring back courses from Recently removed.</p>
+        </div>
+        <a class="back-link" href="/courses/">Open course library <Icon name="arrow" size={17} /></a>
+      </DocumentationPanel>
+      <DocumentationPanel id="community" title="Community">
+        <div class="docs-heading">
+          <p>Explore the source on GitHub or email behindapi with feedback, course suggestions, or bug reports. For a playback issue, include your browser and the YouTube link.</p>
+        </div>
+        <div class="docs-actions">
+          <a class="back-link" href="https://github.com/behindapi/courseyt" target="_blank" rel="noopener">View source on GitHub <Icon name="external" size={16} /></a>
+          <a class="back-link" href="mailto:behindapi@gmail.com">Email behindapi</a>
+        </div>
+      </DocumentationPanel>
+    </div>
+
+    <DocumentationPanel id="guides" title="Guides" split>
+      <div class="docs-heading">
+        <p>Import a playlist, back up your progress, or get a video playing again.</p>
+      </div>
+      <div class="docs-guides">
+        <details>
+          <summary>Import videos and add chapters</summary>
+          <p>In <a href="/courses/import/">Import a course</a>, paste one public playlist link by itself, or paste one video link per line. Name the course. For a list of video links, you can add chapters to the first video with one timestamp and title per line, such as <code>0:00 Introduction</code>.</p>
+        </details>
+        <details>
+          <summary>Back up or move your library</summary>
+          <p>Use <strong>Export backup</strong> in the course library to download a JSON file for your active profile. In the destination browser, create or select a profile and choose <strong>Restore backup</strong> from its menu. The restore merges saved data into that profile.</p>
+        </details>
+        <details>
+          <summary>Open a video on YouTube</summary>
+          <p>If a video is unavailable in the player, use <strong>Watch on YouTube</strong> under the lesson. If an imported playlist has yet to show its videos, try <strong>Load videos</strong> on the course page.</p>
+        </details>
+      </div>
+    </DocumentationPanel>
+  </div>
+</div>
+
+<style>
+  .product-docs { background: linear-gradient(var(--bg), #10141d); }
+  .docs-inner { display: grid; gap: clamp(16px, 2.6vw, 36px); padding-bottom: clamp(48px, 7vw, 100px); }
+  .docs-heading p, .docs-features p, .docs-steps, .docs-guides p { color: var(--muted); font-size: 15px; line-height: 1.65; }
+  .docs-heading p { max-width: 53ch; }
+  .docs-features { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(14px, 2.6vw, 36px); margin-top: 25px; }
+  .docs-features article { padding-top: 16px; border-top: 1px solid var(--glass-edge); }
+  .docs-features svg { color: var(--accent-text); }
+  .docs-features h3 { margin: 8px 0 5px; font-size: 17px; font-weight: 600; }
+  .docs-steps { margin: 0; padding-inline-start: 24px; }
+  .docs-steps li { padding-block: 10px; border-bottom: 1px solid var(--glass-edge); }
+  .docs-steps li:first-child { padding-top: 0; }
+  .docs-steps li:last-child { padding-bottom: 0; border-bottom: 0; }
+  .docs-steps li::marker { color: var(--accent-text); }
+  .docs-steps strong { color: var(--ink); }
+  .docs-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: inherit; }
+  .docs-actions { display: flex; flex-wrap: wrap; gap: 0 16px; }
+  .docs-inner .back-link { margin-top: 8px; color: var(--accent-text); }
+  .docs-inner .back-link:hover { text-decoration: underline; text-underline-offset: .2em; }
+  .docs-guides details { border-bottom: 1px solid var(--glass-edge); }
+  .docs-guides details:first-child { border-top: 1px solid var(--glass-edge); }
+  .docs-guides summary { padding-block: 13px; cursor: pointer; font-size: 15px; font-weight: 600; }
+  .docs-guides summary:focus-visible { outline-offset: -2px; }
+  .docs-guides summary::marker { color: var(--accent-text); }
+  .docs-guides p { padding-bottom: 14px; }
+  .docs-guides a { color: var(--accent-text); text-decoration: underline; text-underline-offset: .2em; }
+  .docs-guides code { font: 500 12px var(--mono); }
+
+  @media (max-width: 700px) {
+    .docs-features, .docs-pair { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>

@@ -3,6 +3,8 @@ import { isChapter, parseChapterLine, type Chapter } from '../data/chapters';
 import { playlistIdPattern, videoIdPattern } from '../data/youtube';
 import { courseProgressKey, readCourseProgress, readPlaylistProgress, saveCourseProgress } from './progress';
 
+export { playlistWatchUrl } from '../data/youtube';
+
 export interface ImportedVideo {
   videoId: string;
   entryId?: string;
@@ -132,10 +134,6 @@ export function playlistEntryKey(videoIds: string[], index: number) {
 
 export function playlistStoragePath(id: string) {
   return id === builtInCourseId ? builtInCoursePath : importedCourseUrl(id);
-}
-
-export function playlistWatchUrl(playlistId: string) {
-  return `https://www.youtube.com/playlist?list=${playlistId}`;
 }
 
 export function rememberImportedVideo(id: string, videoId: string) {

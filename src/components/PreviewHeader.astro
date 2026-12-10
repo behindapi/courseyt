@@ -1,0 +1,16 @@
+---
+import Icon from './Icon.astro';
+
+interface Props {
+  id: string;
+  title: string;
+  heading?: boolean;
+}
+
+const { id, title, heading = true } = Astro.props;
+const Title = heading ? 'h2' : 'span';
+---
+<header class="preview-bar">
+  <Title id={id} class="preview-bar-title"><Icon name="chapters" size={16} /> {title}</Title>
+  <span>courseyt</span>
+</header>

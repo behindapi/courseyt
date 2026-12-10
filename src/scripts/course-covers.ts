@@ -28,8 +28,8 @@ export async function saveVideoCover(videoId: string, jpeg: string) {
   }
 }
 
-export async function loadVideoCover(image: HTMLImageElement, videoId?: string) {
-  if (image.dataset.videoId !== videoId) showCover(image);
+export async function loadVideoCover(image: HTMLImageElement, videoId?: string, fallback?: string) {
+  if (!videoId || image.dataset.videoId !== videoId) showCover(image, fallback);
   image.dataset.videoId = videoId ?? '';
   if (!videoId) return;
 
@@ -43,12 +43,7 @@ export async function loadVideoCover(image: HTMLImageElement, videoId?: string) 
     // A bundled thumbnail can still be used if browser storage is unavailable.
   }
   if (image.dataset.videoId !== videoId || videoCoverRequests.get(image) !== request) return;
-  showCover(image, cover);
-  const bundled = localVideoCovers.get(videoId);
-  if (!cover && bundled) {
-    image.src = bundled;
-    image.hidden = false;
-  }
+  showCover(image, cover ?? localVideoCovers.get(videoId) ?? fallback);
 }
 
 export async function readStoredCourseCover(key: string): Promise<CourseCover | undefined> {
