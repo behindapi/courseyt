@@ -75,6 +75,12 @@ import DocumentationPanel from './DocumentationPanel.astro';
         </details>
       </div>
     </DocumentationPanel>
+    <DocumentationPanel id="behindapi" title="behindapi" titleIcon="github" titleHref="https://github.com/behindapi">
+      <picture class="behindapi-logo">
+        <source media="(prefers-reduced-motion: no-preference)" srcset="/images/behindapi-motion-logo.gif" type="image/gif" />
+        <img src="/images/behindapi-logo-still.jpg" alt="" width="1280" height="720" loading="lazy" decoding="async" />
+      </picture>
+    </DocumentationPanel>
   </div>
 </div>
 
@@ -105,6 +111,8 @@ import DocumentationPanel from './DocumentationPanel.astro';
   .docs-guides p { padding-bottom: 14px; }
   .docs-guides a { color: var(--accent-text); text-decoration: underline; text-underline-offset: .2em; }
   .docs-guides code { font: 500 12px var(--mono); }
+  .behindapi-logo { display: block; max-width: 760px; margin-inline: auto; border-radius: 8px; background: #000; overflow: hidden; }
+  .behindapi-logo img { display: block; width: 100%; height: auto; }
 
   @media (max-width: 700px) {
     .docs-features, .docs-pair { grid-template-columns: minmax(0, 1fr); }

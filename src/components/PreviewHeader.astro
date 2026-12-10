@@ -5,12 +5,23 @@ interface Props {
   id: string;
   title: string;
   heading?: boolean;
+  icon?: 'chapters' | 'github';
+  href?: string;
 }
 
-const { id, title, heading = true } = Astro.props;
+const { id, title, heading = true, icon = 'chapters', href } = Astro.props;
 const Title = heading ? 'h2' : 'span';
 ---
 <header class="preview-bar">
-  <Title id={id} class="preview-bar-title"><Icon name="chapters" size={16} /> {title}</Title>
+  <Title id={id} class="preview-bar-title">
+    {href ? (
+      <a class="preview-title-link" href={href}><Icon name={icon} size={16} /> {title}</a>
+    ) : <><Icon name={icon} size={16} /> {title}</>}
+  </Title>
   <span>courseyt</span>
 </header>
+
+<style>
+  .preview-title-link { display: inline-flex; align-items: center; gap: inherit; min-height: 40px; }
+  .preview-title-link:is(:hover, :focus-visible) { color: var(--accent-text); text-decoration: underline; text-underline-offset: .2em; }
+</style>
