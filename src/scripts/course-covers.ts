@@ -1,6 +1,7 @@
 import { course as systemDesign, posterUrl } from '../data/course';
 import { coverPresets, coverPresetUrl, type CoverPresetId } from '../data/cover-presets';
-import { profileStorageKey } from './profile-storage';
+import { openCoverDatabase, useCoverStore } from './cover-store';
+import { profileStorageKey, videoCoverStorageKey } from './profile-storage';
 
 export type CourseCover = Blob | { preset: CoverPresetId };
 export const coverImageWidth = 960;
@@ -10,28 +11,6 @@ const supportedImageTypes = ['image/jpeg', 'image/png', 'image/webp'];
 const videoCoverMaxAge = 30 * 24 * 60 * 60 * 1000;
 const localVideoCovers = new Map<string, string>(systemDesign.lessons.map((lesson) => [lesson.videoId, posterUrl(lesson)]));
 const videoCoverRequests = new WeakMap<HTMLImageElement, object>();
-let database: Promise<IDBDatabase> | undefined;
-
-function openDatabase() {
-  database ??= new Promise((resolve, reject) => {
-    const request = indexedDB.open('courseyt-covers', 1);
-    request.onupgradeneeded = () => request.result.createObjectStore('covers');
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error);
-  });
-  return database;
-}
-
-async function useCoverStore<T>(mode: IDBTransactionMode, operation: (store: IDBObjectStore) => IDBRequest<T>) {
-  const db = await openDatabase();
-  return new Promise<T>((resolve, reject) => {
-    const transaction = db.transaction('covers', mode);
-    const request = operation(transaction.objectStore('covers'));
-    transaction.oncomplete = () => resolve(request.result);
-    transaction.onabort = () => reject(transaction.error);
-  });
-}
-
 function showCover(image: HTMLImageElement, cover?: Blob | string) {
   if (image.src.startsWith('blob:')) URL.revokeObjectURL(image.src);
   if (cover) image.src = typeof cover === 'string' ? cover : URL.createObjectURL(cover);
@@ -43,7 +22,7 @@ export async function saveVideoCover(videoId: string, jpeg: string) {
   try {
     const bytes = Uint8Array.from(atob(jpeg), (character) => character.charCodeAt(0));
     const cover = new Blob([bytes], { type: 'image/jpeg' });
-    await useCoverStore('readwrite', (store) => store.put({ cover, fetchedAt: Date.now() }, `video:${videoId}`));
+    await useCoverStore('readwrite', (store) => store.put({ cover, fetchedAt: Date.now() }, videoCoverStorageKey(videoId)));
   } catch {
     // Course details remain available if the thumbnail could not be stored.
   }
@@ -58,7 +37,7 @@ export async function loadVideoCover(image: HTMLImageElement, videoId?: string) 
   videoCoverRequests.set(image, request);
   let cover: Blob | undefined;
   try {
-    const cached = await useCoverStore('readonly', (store) => store.get(`video:${videoId}`));
+    const cached = await useCoverStore('readonly', (store) => store.get(videoCoverStorageKey(videoId)));
     if (cached?.cover instanceof Blob && Date.now() - cached.fetchedAt < videoCoverMaxAge) cover = cached.cover;
   } catch {
     // A bundled thumbnail can still be used if browser storage is unavailable.
@@ -73,8 +52,7 @@ export async function loadVideoCover(image: HTMLImageElement, videoId?: string) 
 }
 
 export async function readStoredCourseCover(key: string): Promise<CourseCover | undefined> {
-  const scopedKey = profileStorageKey(key);
-  const value = await useCoverStore('readonly', (store) => store.get(scopedKey));
+  const value = await useCoverStore('readonly', (store) => store.get(profileStorageKey(key)));
   if (value instanceof Blob) return value;
   const preset = coverPresets.find(({ id }) => id === value?.preset);
   if (preset) return { preset: preset.id };
@@ -99,8 +77,7 @@ export async function loadCourseCover(image: HTMLImageElement, key: string) {
 }
 
 export async function deleteCourseCover(key: string) {
-  const scopedKey = profileStorageKey(key);
-  await useCoverStore('readwrite', (store) => store.delete(scopedKey));
+  await useCoverStore('readwrite', (store) => store.delete(profileStorageKey(key)));
 }
 
 export async function restoreCourseCovers(covers: ReadonlyMap<string, CourseCover>, writeLibrary: () => void) {
@@ -109,7 +86,7 @@ export async function restoreCourseCovers(covers: ReadonlyMap<string, CourseCove
     return 0;
   }
 
-  const db = await openDatabase();
+  const db = await openCoverDatabase();
   return new Promise<number>((resolve, reject) => {
     const transaction = db.transaction('covers', 'readwrite');
     const store = transaction.objectStore('covers');
@@ -120,13 +97,12 @@ export async function restoreCourseCovers(covers: ReadonlyMap<string, CourseCove
     transaction.onabort = () => reject(writeError ?? transaction.error);
 
     for (const [key, cover] of covers) {
-      const scopedKey = profileStorageKey(key);
-      const existing = store.getKey(scopedKey);
+      const existing = store.getKey(profileStorageKey(key));
       existing.onsuccess = () => {
-        if (existing.result === undefined) missing.set(scopedKey, cover);
+        if (existing.result === undefined) missing.set(key, cover);
         if (--remaining !== 0) return;
         try {
-          for (const [missingKey, missingCover] of missing) store.add(missingCover, missingKey);
+          for (const [missingKey, missingCover] of missing) store.add(missingCover, profileStorageKey(missingKey));
           // Apply local storage writes while the cover transaction can still be aborted.
           writeLibrary();
         } catch (error) {
@@ -200,8 +176,7 @@ export function setupCoverPicker(dialog: HTMLDialogElement) {
     try {
       const cover = choice instanceof File ? await resizeCover(choice) : choice;
       if (cover) {
-        const key = profileStorageKey(target.key);
-        await useCoverStore('readwrite', (store) => store.put(cover, key));
+        await useCoverStore('readwrite', (store) => store.put(cover, profileStorageKey(target.key)));
       } else {
         await deleteCourseCover(target.key);
       }

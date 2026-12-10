@@ -2,18 +2,10 @@
 import '../styles/welcome.css';
 import Site from '../layouts/Site.astro';
 import Icon from '../components/Icon.astro';
-import { maxUsernameLength, usernameKey } from '../scripts/profile-storage';
+import { maxUsernameLength } from '../scripts/profile-storage';
 ---
 <Site page="welcome" title="courseyt — YouTube courses" description="Learn from YouTube videos organized into chapters."
   image="/images/webb-1280.webp">
-  <script slot="head" define:vars={{ usernameKey }}>
-    try {
-      const addingProfile = new URLSearchParams(location.search).get('profile') === 'add';
-      if (!addingProfile && localStorage.getItem(usernameKey)?.trim()) location.replace('/courses/');
-    } catch {
-      // The public catalog remains available when storage is restricted.
-    }
-  </script>
   <section class="hero welcome-hero" data-enter aria-labelledby="welcome-title">
     <div class="nightscape" aria-hidden="true">
       <div class="night-sky"></div>
@@ -98,6 +90,12 @@ import { maxUsernameLength, usernameKey } from '../scripts/profile-storage';
       else input.focus({ preventScroll: true });
     } catch {
       showError('Profiles couldn’t be loaded. Check that browser storage is available.');
+    }
+  } else {
+    try {
+      if (listProfiles().length) location.replace('/courses/');
+    } catch {
+      // The public catalog remains available when storage is restricted.
     }
   }
 

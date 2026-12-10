@@ -1,5 +1,6 @@
 ---
 import Icon from './Icon.astro';
+import '../styles/profile-settings.css';
 ---
 <div class="catalog-profile" id="catalog-profile" hidden>
   <a class="nav-link" href="/?profile=add" data-create-profile hidden>
@@ -11,23 +12,64 @@ import Icon from './Icon.astro';
     <Icon name="chevron-down" size={15} />
   </button>
   <div class="profile-options" id="profile-options" hidden>
-    <div data-profile-list></div>
-    <div class="profile-actions">
-      <a class="profile-option" data-add-profile href="/?profile=add"><Icon name="plus" size={18} /> Add profile</a>
-      <a class="profile-option" href="/courses/restore/"><Icon name="restore" size={18} /> Restore backup</a>
+    <div data-profile-menu>
+      <div data-profile-list></div>
+      <div class="profile-actions">
+        <a class="profile-option" data-add-profile href="/?profile=add"><Icon name="plus" size={18} /> Add profile</a>
+        <a class="profile-option" href="/courses/restore/"><Icon name="restore" size={18} /> Restore backup</a>
+        <button class="profile-option" type="button" data-profile-settings><Icon name="settings" size={18} /> Settings</button>
+      </div>
     </div>
+    <section class="profile-danger-zone" aria-labelledby="profile-danger-title" hidden>
+      <button class="profile-option profile-settings-back" type="button" data-settings-back><Icon name="back" size={16} /> Back</button>
+      <h2 id="profile-danger-title">Danger Zone</h2>
+      <div data-remove-profile-list></div>
+      <div class="profile-actions">
+        <button class="profile-option" type="button" aria-haspopup="dialog" data-reset-workspace>
+          <Icon name="trash" size={18} /> Delete all workspace data
+        </button>
+      </div>
+    </section>
   </div>
-  <template>
+  <template data-profile-option>
     <button class="profile-option" type="button">
       <Icon name="profile" size={18} />
       <span data-profile-name></span>
       <span class="profile-current" data-current-profile hidden><Icon name="check" size={16} /></span>
     </button>
   </template>
+  <template data-remove-profile-option>
+    <button class="profile-option" type="button" aria-haspopup="dialog">
+      <Icon name="trash" size={18} />
+      <span data-remove-profile-name></span>
+      <span class="profile-removal-current" data-removal-current hidden>Current</span>
+    </button>
+  </template>
+  <dialog class="profile-confirmation" aria-labelledby="profile-confirm-title" aria-describedby="profile-confirm-description">
+    <form>
+      <h2 id="profile-confirm-title" data-confirm-title></h2>
+      <p id="profile-confirm-description" data-confirm-description></p>
+      <p data-reset-backup-note hidden>To keep your courses and progress, export a backup for each profile from the Course Library first.</p>
+      <div class="profile-reset-field" data-reset-field hidden>
+        <label for="profile-reset-word">Type <strong>RESET</strong> to confirm</label>
+        <input id="profile-reset-word" type="text" autocomplete="off" autocapitalize="off" spellcheck="false" />
+      </div>
+      <div>
+        <p class="player-status profile-confirm-status" role="status"></p>
+        <div class="profile-confirm-actions">
+          <button class="nav-link" type="button" data-cancel-profile-action>Cancel</button>
+          <button class="primary-button" type="submit"></button>
+        </div>
+      </div>
+    </form>
+  </dialog>
 </div>
 
 <script>
-  import { activeProfileId, listProfiles, maxProfiles, selectProfileForNavigation } from '../scripts/profile-storage';
+  import {
+    activeProfileId, listProfiles, maxProfiles, removeProfileForNavigation,
+    resetWorkspaceForNavigation, selectProfileForNavigation, workspaceGeneration,
+  } from '../scripts/profile-storage';
   import { readUsername } from '../scripts/username';
 
   const switcher = document.querySelector<HTMLElement>('#catalog-profile')!;
@@ -37,12 +79,44 @@ import Icon from './Icon.astro';
   const options = switcher.querySelector<HTMLElement>('#profile-options')!;
   const list = options.querySelector<HTMLElement>('[data-profile-list]')!;
   const add = options.querySelector<HTMLAnchorElement>('[data-add-profile]')!;
-  const template = switcher.querySelector('template')!;
+  const template = switcher.querySelector<HTMLTemplateElement>('[data-profile-option]')!;
   const status = document.querySelector<HTMLElement>('#library-status')!;
+  const menu = options.querySelector<HTMLElement>('[data-profile-menu]')!;
+  const settings = menu.querySelector<HTMLButtonElement>('[data-profile-settings]')!;
+  const dangerZone = options.querySelector<HTMLElement>('.profile-danger-zone')!;
+  const back = dangerZone.querySelector<HTMLButtonElement>('[data-settings-back]')!;
+  const removalList = dangerZone.querySelector<HTMLElement>('[data-remove-profile-list]')!;
+  const removalTemplate = switcher.querySelector<HTMLTemplateElement>('[data-remove-profile-option]')!;
+  const reset = dangerZone.querySelector<HTMLButtonElement>('[data-reset-workspace]')!;
+  const dialog = switcher.querySelector<HTMLDialogElement>('.profile-confirmation')!;
+  const form = dialog.querySelector('form')!;
+  const title = form.querySelector<HTMLElement>('[data-confirm-title]')!;
+  const description = form.querySelector<HTMLElement>('[data-confirm-description]')!;
+  const backupNote = form.querySelector<HTMLElement>('[data-reset-backup-note]')!;
+  const resetField = form.querySelector<HTMLElement>('[data-reset-field]')!;
+  const resetWord = form.querySelector<HTMLInputElement>('#profile-reset-word')!;
+  const feedback = form.querySelector<HTMLElement>('[role="status"]')!;
+  const cancel = form.querySelector<HTMLButtonElement>('[data-cancel-profile-action]')!;
+  const confirm = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+  type Profile = ReturnType<typeof listProfiles>[number];
+  type Action = { kind: 'remove'; profile: Profile } | { kind: 'reset'; generation: number };
+  let action: Action | undefined;
+  let confirmationTrigger: HTMLButtonElement | undefined;
+  let busy = false;
+
+  function showSettings(show: boolean, focus?: HTMLElement) {
+    const next = show ? dangerZone : menu;
+    const previous = show ? menu : dangerZone;
+    next.hidden = false;
+    options.toggleAttribute('data-danger-zone', show);
+    focus?.focus();
+    previous.hidden = true;
+  }
 
   function close() {
     options.hidden = true;
     toggle.setAttribute('aria-expanded', 'false');
+    showSettings(false);
   }
 
   function refresh() {
@@ -54,10 +128,10 @@ import Icon from './Icon.astro';
     close();
   }
 
-  function switchTo(id: ReturnType<typeof activeProfileId>) {
-    if (id !== activeProfileId()) {
+  function switchTo(profile: Profile) {
+    if (profile.id !== activeProfileId()) {
       try {
-        selectProfileForNavigation(id);
+        selectProfileForNavigation(profile);
         location.replace('/courses/');
         return;
       } catch {
@@ -72,15 +146,15 @@ import Icon from './Icon.astro';
     if (!options.hidden) return close();
     try {
       const profiles = listProfiles();
-      list.replaceChildren(...profiles.map(({ id, username: name }) => {
+      list.replaceChildren(...profiles.map((profile) => {
         const option = document.importNode(template.content, true);
         const button = option.querySelector('button')!;
-        button.querySelector('[data-profile-name]')!.textContent = name;
-        if (id === activeProfileId()) {
+        button.querySelector('[data-profile-name]')!.textContent = profile.username;
+        if (profile.id === activeProfileId()) {
           button.setAttribute('aria-current', 'true');
           button.querySelector<HTMLElement>('[data-current-profile]')!.hidden = false;
         }
-        button.addEventListener('click', () => switchTo(id));
+        button.addEventListener('click', () => switchTo(profile));
         return option;
       }));
       add.hidden = profiles.length >= maxProfiles;
@@ -91,8 +165,90 @@ import Icon from './Icon.astro';
     }
   });
 
+  settings.addEventListener('click', () => {
+    try {
+      removalList.replaceChildren(...listProfiles().map((profile) => {
+        const item = document.importNode(removalTemplate.content, true);
+        const button = item.querySelector('button')!;
+        button.querySelector('[data-remove-profile-name]')!.textContent = `Remove ${profile.username}`;
+        button.querySelector<HTMLElement>('[data-removal-current]')!.hidden = profile.id !== activeProfileId();
+        button.addEventListener('click', () => openConfirmation({ kind: 'remove', profile }, button));
+        return item;
+      }));
+      showSettings(true, back);
+    } catch {
+      status.textContent = 'Profiles couldn’t be loaded. Check that browser storage is available.';
+    }
+  });
+
+  back.addEventListener('click', () => showSettings(false, settings));
+
+  function syncConfirmation() {
+    confirm.disabled = busy || (action?.kind === 'reset' && resetWord.value !== 'RESET');
+    cancel.disabled = busy;
+    resetWord.readOnly = busy;
+  }
+
+  function openConfirmation(next: Action, trigger: HTMLButtonElement) {
+    action = next;
+    confirmationTrigger = trigger;
+    const isReset = next.kind === 'reset';
+    title.textContent = isReset ? 'Delete all workspace data?' : `Remove ${next.profile.username}?`;
+    description.textContent = isReset
+      ? 'This permanently deletes all profiles, saved courses, progress, and custom covers in this browser.'
+      : 'This permanently deletes this profile and its saved courses, progress, and custom covers.';
+    confirm.textContent = isReset ? 'Delete all workspace data' : 'Remove profile';
+    cancel.textContent = 'Cancel';
+    resetField.hidden = backupNote.hidden = !isReset;
+    resetWord.disabled = !isReset;
+    resetWord.value = '';
+    feedback.textContent = '';
+    syncConfirmation();
+    dialog.showModal();
+    (isReset ? resetWord : cancel).focus();
+  }
+
+  reset.addEventListener('click', () => {
+    try {
+      openConfirmation({ kind: 'reset', generation: workspaceGeneration() }, reset);
+    } catch {
+      status.textContent = 'Workspace settings couldn’t be loaded. Check that browser storage is available.';
+    }
+  });
+  resetWord.addEventListener('input', syncConfirmation);
+  cancel.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('cancel', (event) => {
+    if (busy) event.preventDefault();
+  });
+  dialog.addEventListener('close', () => {
+    action = undefined;
+    confirmationTrigger?.focus();
+    confirmationTrigger = undefined;
+  });
+
+  form.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    if (!action || busy || (action.kind === 'reset' && resetWord.value !== 'RESET')) return;
+    busy = true;
+    syncConfirmation();
+    feedback.textContent = 'Deleting data…';
+    try {
+      const destination = action.kind === 'reset'
+        ? await resetWorkspaceForNavigation(action.generation)
+        : await removeProfileForNavigation(action.profile);
+      location.replace(destination);
+    } catch {
+      busy = false;
+      feedback.textContent = 'Cleanup couldn’t finish. Try again to finish deleting the data.';
+      confirm.textContent = 'Try again';
+      cancel.textContent = 'Close';
+      syncConfirmation();
+      confirm.focus();
+    }
+  });
+
   switcher.addEventListener('keydown', (event) => {
-    if (event.key !== 'Escape' || options.hidden) return;
+    if (event.key !== 'Escape' || options.hidden || dialog.open) return;
     event.preventDefault();
     close();
     toggle.focus();
@@ -101,7 +257,7 @@ import Icon from './Icon.astro';
     if (!switcher.contains(event.target as Node)) close();
   });
   switcher.addEventListener('focusout', (event) => {
-    if (!switcher.contains(event.relatedTarget as Node | null)) close();
+    if (!dialog.open && !switcher.contains(event.relatedTarget as Node | null)) close();
   });
   window.addEventListener('pageshow', refresh);
   refresh();

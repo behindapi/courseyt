@@ -1,7 +1,7 @@
 ---
 interface Props {
   name: 'arrow' | 'back' | 'play' | 'external' | 'chapters' | 'edit' | 'grip' | 'trash' | 'restore' | 'reload' | 'search' | 'close' | 'bookmark'
-    | 'profile' | 'chevron-down' | 'check' | 'plus' | 'file-export';
+    | 'profile' | 'chevron-down' | 'check' | 'plus' | 'file-export' | 'settings';
   size?: number;
 }
 
@@ -28,5 +28,9 @@ const { name, size = 20 } = Astro.props;
   {name === 'file-export' && <>
     <path d="M17 9V7l-4-4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-2M13 3v4h4" />
     <path d="M10 13h11m-3-3 3 3-3 3" />
+  </>}
+  {name === 'settings' && <>
+    <path d="M10 3h4l.4 2.3 1.7 1 2.2-.8 2 3.5-1.8 1.5v2l1.8 1.5-2 3.5-2.2-.8-1.7 1L14 20h-4l-.4-2.3-1.7-1-2.2.8-2-3.5 1.8-1.5v-2L3.7 9l2-3.5 2.2.8 1.7-1L10 3Z" />
+    <circle cx="12" cy="11.5" r="2.5" />
   </>}
 </svg>

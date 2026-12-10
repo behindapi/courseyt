@@ -61,6 +61,9 @@ const { title, description, image, page } = Astro.props;
 </html>
 <script>
   import { setupCursorLight } from '../scripts/cursor-light';
+  import { initializeProfileStorage } from '../scripts/profile-storage';
+
+  initializeProfileStorage();
 
   const cursorLight = document.querySelector<HTMLElement>('.cursor-light');
   if (cursorLight) setupCursorLight(cursorLight);
