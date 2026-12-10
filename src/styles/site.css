@@ -153,7 +153,7 @@ h1, h2, p, ol { margin: 0; }
 }
 .header-github:hover { color: var(--accent-text); }
 .header-inner nav { display: flex; align-items: center; gap: clamp(12px, 3vw, 36px); }
-.welcome .header-inner nav { gap: 8px; }
+.welcome .site-header:not(.site-header-expanded) .header-inner { padding-inline: clamp(12px, 2vw, 20px); }
 .header-inner .nav-action { min-height: 48px; border-radius: 999px; white-space: nowrap; }
 .wordmark { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-weight: 700; letter-spacing: -.05em; font-size: 22px; }
 .brand-icon { flex: none; }
@@ -550,7 +550,6 @@ button.playlist-remove:not(:disabled):is(:hover, :focus-visible) { color: #ffb4a
   .site-header-expanded { top: 0; }
   .header-inner { padding-left: 12px; }
   .welcome .site-header { --nav-gutter: 12px; }
-  .welcome .header-inner { gap: 8px; }
   .wordmark { gap: 7px; font-size: 19px; }
   .header-inner .nav-action { min-height: 44px; padding-inline: 12px; font-size: 12px; }
 }

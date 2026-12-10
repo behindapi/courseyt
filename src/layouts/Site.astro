@@ -45,12 +45,9 @@ const { title, description, image, page } = Astro.props;
         </a>
         <nav aria-label="Main navigation">
           {page === 'welcome' ? (
-            <>
-              <a class="header-github" href="https://github.com/behindapi/courseyt" target="_blank" rel="noopener" aria-label="View courseyt on GitHub (opens in a new tab)" title="View courseyt on GitHub">
-                <Icon name="github" />
-              </a>
-              <a class="primary-button nav-action" href="#username">Start learning</a>
-            </>
+            <a class="header-github" href="https://github.com/behindapi/courseyt" target="_blank" rel="noopener" aria-label="View courseyt on GitHub (opens in a new tab)" title="View courseyt on GitHub">
+              <Icon name="github" />
+            </a>
           ) : (
             <>
               <slot name="before-courses" />
