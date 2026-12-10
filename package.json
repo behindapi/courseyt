@@ -8,11 +8,10 @@
     "dev": "astro dev",
     "check": "astro check",
     "build": "astro build",
-    "start": "node dist/server/entry.mjs",
     "preview": "astro preview"
   },
   "dependencies": {
-    "@astrojs/node": "^11.1.15",
+    "@astrojs/vercel": "^11.0.22",
     "astro": "^7.4.14"
   },
   "devDependencies": {
