@@ -1,3 +1,4 @@
+import { profileStorage } from './profile-storage';
 import { isYouTubeSourceDetails, isYouTubeVideoDetails, type MetadataQuery, type YouTubeSourceDetails, type YouTubeVideoDetails } from '../data/youtube';
 import { saveVideoCover } from './course-covers';
 import { cachePlaylistVideos, readImportedCourse, type ImportedCourse } from './imported-courses';
@@ -16,11 +17,11 @@ export function readCachedCourseMetadata(courseId: string) {
   const details = { videos: new Map<string, YouTubeVideoDetails>(), playlist: undefined as YouTubeSourceDetails | undefined };
   try {
     const key = metadataPrefix + courseId;
-    const raw = localStorage.getItem(key);
+    const raw = profileStorage.getItem(key);
     if (!raw) return details;
     const value = JSON.parse(raw);
     if (!Number.isFinite(value?.fetchedAt) || Date.now() - value.fetchedAt >= maxCacheAge) {
-      localStorage.removeItem(key);
+      profileStorage.removeItem(key);
       return details;
     }
     if (Array.isArray(value.videos)) {
@@ -40,7 +41,7 @@ export function readCachedVideoDetails(courseId: string) {
 }
 
 export function deleteCourseMetadata(courseId: string) {
-  localStorage.removeItem(metadataPrefix + courseId);
+  profileStorage.removeItem(metadataPrefix + courseId);
 }
 
 export async function refreshCourseDetails(course: ImportedCourse, { signal, includeCover }: { signal?: AbortSignal; includeCover?: boolean } = {}) {
@@ -71,7 +72,7 @@ export async function refreshCourseDetails(course: ImportedCourse, { signal, inc
     saved = cachePlaylistVideos(saved.id, saved.playlistId, videos.map((video) => video.videoId)) ?? saved;
   }
   const playlist = isYouTubeSourceDetails(result.playlist) ? result.playlist : undefined;
-  localStorage.setItem(metadataPrefix + course.id, JSON.stringify({ fetchedAt: Date.now(), videos, playlist }));
+  profileStorage.setItem(metadataPrefix + course.id, JSON.stringify({ fetchedAt: Date.now(), videos, playlist }));
   if (includeCover !== false && result.cover?.videoId === saved.videos?.[0]?.videoId && typeof result.cover?.jpeg === 'string') {
     await saveVideoCover(result.cover.videoId, result.cover.jpeg);
   }

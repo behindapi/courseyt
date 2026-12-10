@@ -1,9 +1,10 @@
+import { profileStorage } from './profile-storage';
 type WatchRange = [start: number, end: number];
 type WatchedVideo = { duration: number; ranges: WatchRange[] };
 
 function readWatchedVideo(key: string): WatchedVideo {
   try {
-    const saved = JSON.parse(localStorage.getItem(key) ?? 'null') as WatchedVideo | null;
+    const saved = JSON.parse(profileStorage.getItem(key) ?? 'null') as WatchedVideo | null;
     if (saved && Number.isFinite(saved.duration) && saved.duration > 0 && Array.isArray(saved.ranges)) {
       const ranges = saved.ranges.filter((range) => Array.isArray(range) && range.length === 2 &&
         Number.isFinite(range[0]) && Number.isFinite(range[1]) && range[0] >= 0 && range[1] > range[0]);
@@ -66,7 +67,7 @@ export function trackWatchedVideo(progressKey: string) {
       if (!dirty) return;
       try {
         ranges = mergeRanges([...ranges, ...readWatchedVideo(key).ranges]);
-        localStorage.setItem(key, JSON.stringify({ duration, ranges }));
+        profileStorage.setItem(key, JSON.stringify({ duration, ranges }));
         dirty = false;
       } catch {
         // Keep the current session's watched ranges when storage is full or blocked.

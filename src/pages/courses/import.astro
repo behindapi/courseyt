@@ -39,6 +39,7 @@ import { course, posterUrl } from '../../data/course';
 </Site>
 <script>
   import { importDetailsNotice, refreshCourseDetails, YouTubeDetailsError } from '../../scripts/course-metadata';
+  import { profileStorageKey } from '../../scripts/profile-storage';
   import { parseChapters, parseCourseLinks, parseYouTubePlaylistId, saveImportedCourse } from '../../scripts/imported-courses';
 
   const form = document.querySelector<HTMLFormElement>('#course-import')!;
@@ -113,7 +114,7 @@ import { course, posterUrl } from '../../data/course';
         const next = source.kind === 'playlist' ? ' Open the course and select Load videos to see the playlist.' : '';
         const notice = needsSetup ? `Course saved. Automatic titles and runtimes need a YouTube API key on the server.${next}`
           : 'Course saved. YouTube details are unavailable right now. Use Refresh details in the course to try again.';
-        sessionStorage.setItem(importDetailsNotice, notice);
+        sessionStorage.setItem(profileStorageKey(importDetailsNotice), notice);
       } catch {
         // The saved course remains available without session storage.
       }

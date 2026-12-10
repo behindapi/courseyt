@@ -6,7 +6,7 @@ import {
 import { decodeBackupCover, encodeBackupCover, type BackupCover } from './library-backup-covers';
 import { libraryStorageKey, readLibrary } from './library-preferences';
 import { courseProgressKey, courseProgressStoragePrefix, readCourseProgress, readPlaylistProgress } from './progress';
-import { maxUsernameLength, usernameKey } from './username';
+import { maxUsernameLength, profileStorage, profileStorageKey, usernameKey } from './profile-storage';
 
 const entryPattern = /^(?:\d+:)?[A-Za-z0-9_-]{11}$/;
 type VideoProgress = NonNullable<ReturnType<typeof readCourseProgress>>;
@@ -25,7 +25,7 @@ interface LibraryData {
 }
 
 type LibraryBackup = LibraryData & { version: 2; covers: Record<string, BackupCover>; username?: string };
-type ParsedBackup = LibraryData & { covers: Map<string, CourseCover>; username?: string };
+type ParsedBackup = LibraryData & { covers: Map<string, CourseCover> };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -82,7 +82,7 @@ async function parseBackup(value: unknown): Promise<ParsedBackup | undefined> {
     if (!cover) return;
     covers.set(id, cover);
   }
-  return { ...data, covers, username: username?.trim() };
+  return { ...data, covers };
 }
 
 async function exportBackup(): Promise<LibraryBackup> {
@@ -96,9 +96,7 @@ async function exportBackup(): Promise<LibraryBackup> {
   const byPath = new Map([builtInCourseId, ...imports.map(({ id }) => id)].map((id) => [playlistStoragePath(id), id]));
   const progress: LibraryData['progress'] = {};
   const progressFor = (id: string) => progress[id] ??= { videos: {} };
-  for (let index = 0; index < localStorage.length; index++) {
-    const key = localStorage.key(index);
-    if (!key?.startsWith(courseProgressStoragePrefix)) continue;
+  for (const key of profileStorage.keys(courseProgressStoragePrefix)) {
     const split = key.indexOf(':', courseProgressStoragePrefix.length);
     if (split < 0) continue;
     const id = byPath.get(key.slice(courseProgressStoragePrefix.length, split));
@@ -109,7 +107,7 @@ async function exportBackup(): Promise<LibraryBackup> {
   }
 
   for (const id of byPath.values()) {
-    const lastVideo = localStorage.getItem(lastImportedVideoKey(id));
+    const lastVideo = profileStorage.getItem(lastImportedVideoKey(id));
     if (isEntry(lastVideo)) progressFor(id).lastVideo = lastVideo;
   }
   for (const course of courses) {
@@ -123,7 +121,7 @@ async function exportBackup(): Promise<LibraryBackup> {
     }
   }
 
-  const username = localStorage.getItem(usernameKey)?.trim() || undefined;
+  const username = profileStorage.getItem(usernameKey)?.trim() || undefined;
   const covers: LibraryBackup['covers'] = {};
   for (const [path, id] of byPath) {
     if (id === builtInCourseId && preferences.builtInDeleted) continue;
@@ -138,17 +136,16 @@ async function restoreBackup(backup: ParsedBackup) {
   const restored = new Set<string>();
   const skipped = new Set<string>();
   const courses = new Map(backup.courses.map((course) => [course.id, course]));
-  const existingLibrary = localStorage.getItem(libraryStorageKey);
+  const existingLibrary = profileStorage.getItem(libraryStorageKey);
   const existingCourses = readImportedCourses();
-  const savedBuiltIn = localStorage.getItem(importedCourseStorageKey(builtInCourseId));
+  const savedBuiltIn = profileStorage.getItem(importedCourseStorageKey(builtInCourseId));
   const currentLibrary = readLibrary();
-  const existingUsername = localStorage.getItem(usernameKey);
   let restoredProgress = 0;
   let skippedProgress = 0;
 
   for (const course of backup.courses) {
     const key = importedCourseStorageKey(course.id);
-    if (localStorage.getItem(key) !== null) skipped.add(course.id);
+    if (profileStorage.getItem(key) !== null) skipped.add(course.id);
     else {
       restored.add(course.id);
       writes.set(key, JSON.stringify(course));
@@ -165,7 +162,7 @@ async function restoreBackup(backup: ParsedBackup) {
       entries.push([courseProgressKey(path, course.playlistId), value]);
     }
     for (const [key, value] of entries) {
-      if (skipped.has(id) || (id === builtInCourseId && savedBuiltIn !== null) || localStorage.getItem(key) !== null) {
+      if (skipped.has(id) || (id === builtInCourseId && savedBuiltIn !== null) || profileStorage.getItem(key) !== null) {
         skippedProgress++;
       } else {
         writes.set(key, value);
@@ -173,9 +170,6 @@ async function restoreBackup(backup: ParsedBackup) {
       }
     }
   }
-
-  const restoredUsername = existingUsername?.trim() ? undefined : backup.username;
-  if (restoredUsername) writes.set(usernameKey, restoredUsername);
 
   if (existingLibrary === null && !existingCourses.length && savedBuiltIn === null && !skipped.size) {
     writes.set(libraryStorageKey, JSON.stringify(backup.library));
@@ -195,7 +189,7 @@ async function restoreBackup(backup: ParsedBackup) {
 
   const previous = new Map<string, string | null>();
   for (const key of writes.keys()) {
-    const before = key === libraryStorageKey ? existingLibrary : key === usernameKey ? existingUsername : null;
+    const before = key === libraryStorageKey ? existingLibrary : null;
     previous.set(key, before);
   }
   const writtenKeys: string[] = [];
@@ -203,38 +197,31 @@ async function restoreBackup(backup: ParsedBackup) {
   try {
     restoredCovers = await restoreCourseCovers(covers, () => {
       for (const [key, before] of previous) {
-        if (localStorage.getItem(key) !== before) throw new Error('Library changed during restore');
+        if (profileStorage.getItem(key) !== before) throw new Error('Library changed during restore');
       }
       for (const [key, value] of writes) {
-        localStorage.setItem(key, value);
+        profileStorage.setItem(key, value);
         writtenKeys.push(key);
       }
     });
   } catch (error) {
     for (const key of writtenKeys.reverse()) {
-      if (localStorage.getItem(key) !== writes.get(key)) continue;
+      if (profileStorage.getItem(key) !== writes.get(key)) continue;
       const before = previous.get(key);
-      if (before == null) localStorage.removeItem(key);
-      else localStorage.setItem(key, before);
+      if (before == null) profileStorage.removeItem(key);
+      else profileStorage.setItem(key, before);
     }
     throw error;
   }
   return { restoredCourses: restored.size, skippedCourses: skipped.size, restoredProgress, skippedProgress,
-    restoredCovers, skippedCovers: backup.covers.size - restoredCovers,
-    usernameStatus: backup.username ? (restoredUsername ? 'Username restored.' : 'Existing username kept.') : '' };
+    restoredCovers, skippedCovers: backup.covers.size - restoredCovers };
 }
 
-export function setupLibraryBackup(refresh: () => void) {
-  const actions = document.querySelector<HTMLElement>('#library-backup-actions')!;
-  const download = actions.querySelector<HTMLButtonElement>('[data-export-backup]')!;
-  const restore = actions.querySelector<HTMLButtonElement>('[data-restore-backup]')!;
-  const input = actions.querySelector<HTMLInputElement>('input[type="file"]')!;
-  const status = document.querySelector<HTMLElement>('#library-status')!;
-  actions.hidden = false;
-
+export function setupBackupExport(download: HTMLButtonElement, status: HTMLElement) {
+  download.hidden = false;
   download.addEventListener('click', async () => {
     if (download.disabled) return;
-    download.disabled = restore.disabled = true;
+    download.disabled = true;
     status.textContent = 'Preparing library backup…';
     try {
       const file = new Blob([JSON.stringify(await exportBackup(), null, 2)], { type: 'application/json' });
@@ -248,17 +235,19 @@ export function setupLibraryBackup(refresh: () => void) {
     } catch {
       status.textContent = 'The backup couldn’t be exported. Check that browser storage is available.';
     } finally {
-      download.disabled = restore.disabled = false;
+      download.disabled = false;
     }
   });
+}
 
+export function setupBackupRestore(restore: HTMLButtonElement, input: HTMLInputElement, status: HTMLElement, continueButton: HTMLButtonElement) {
   restore.addEventListener('click', () => input.click());
   input.addEventListener('change', async () => {
     const file = input.files?.[0];
     input.value = '';
     if (!file || restore.disabled) return;
-    restore.disabled = true;
-    download.disabled = true;
+    restore.disabled = continueButton.disabled = true;
+    status.textContent = 'Restoring library backup…';
     try {
       let backup: ParsedBackup | undefined;
       try {
@@ -272,23 +261,24 @@ export function setupLibraryBackup(refresh: () => void) {
       }
       const validatedBackup = backup;
       const result = navigator.locks
-        ? await navigator.locks.request(libraryStorageKey, () => restoreBackup(validatedBackup))
+        ? await navigator.locks.request(profileStorageKey(libraryStorageKey), () => restoreBackup(validatedBackup))
         : await restoreBackup(validatedBackup);
-      refresh();
       const { restoredCourses, skippedCourses, restoredProgress, skippedProgress } = result;
-      status.textContent = `Restored ${restoredCourses} ${restoredCourses === 1 ? 'course' : 'courses'} and ` +
-        `${restoredProgress} progress ${restoredProgress === 1 ? 'entry' : 'entries'}. ` +
-        `Skipped ${skippedCourses} existing ${skippedCourses === 1 ? 'course' : 'courses'} and ` +
-        `${skippedProgress} progress ${skippedProgress === 1 ? 'entry' : 'entries'}.`;
-      if (validatedBackup.covers.size) {
-        status.textContent += ` Restored ${result.restoredCovers} ${result.restoredCovers === 1 ? 'cover' : 'covers'} and skipped ${result.skippedCovers}.`;
+      const summary = [`Restored ${restoredCourses} ${restoredCourses === 1 ? 'course' : 'courses'} and ` +
+        `${restoredProgress} progress ${restoredProgress === 1 ? 'entry' : 'entries'}.`];
+      if (result.restoredCovers) {
+        summary.push(`Restored ${result.restoredCovers} ${result.restoredCovers === 1 ? 'cover' : 'covers'}.`);
       }
-      if (result.usernameStatus) status.textContent += ` ${result.usernameStatus}`;
+      const skipped = [];
+      if (skippedCourses) skipped.push(`${skippedCourses} existing ${skippedCourses === 1 ? 'course' : 'courses'}`);
+      if (skippedProgress) skipped.push(`${skippedProgress} progress ${skippedProgress === 1 ? 'entry' : 'entries'}`);
+      if (result.skippedCovers) skipped.push(`${result.skippedCovers} ${result.skippedCovers === 1 ? 'cover' : 'covers'}`);
+      if (skipped.length) summary.push(`Skipped ${new Intl.ListFormat('en').format(skipped)}.`);
+      status.textContent = summary.join(' ');
     } catch {
       status.textContent = 'The backup couldn’t be restored. Check that browser storage is available and has space.';
     } finally {
-      restore.disabled = false;
-      download.disabled = false;
+      restore.disabled = continueButton.disabled = false;
     }
   });
 }

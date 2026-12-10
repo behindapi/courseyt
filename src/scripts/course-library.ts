@@ -1,3 +1,4 @@
+import { profileStorage, profileStorageKey } from './profile-storage';
 import { course as systemDesign } from '../data/course';
 import { importedCardDetails } from './course-card-details';
 import { deleteCourseCover, loadVideoCover, setupCoverPicker } from './course-covers';
@@ -6,7 +7,6 @@ import { builtInCourseId, deleteImportedCourse, importedCourseEntry, importedCou
 import { libraryStorageKey, readLibrary } from './library-preferences';
 import { setupPlaylistDrag } from './playlist-drag';
 import { readCourseProgress } from './progress';
-import { readUsername } from './username';
 
 function renderCourseProgress(row: HTMLElement, completed: number, total?: number) {
   const bar = row.querySelector<HTMLProgressElement>('[data-card-progress]')!;
@@ -89,8 +89,6 @@ export function setupCourseLibrary() {
   const orderHelp = document.querySelector<HTMLElement>('#course-order-help')!;
   const empty = document.querySelector<HTMLElement>('#empty-library')!;
   const bindCoverPicker = setupCoverPicker(document.querySelector<HTMLDialogElement>('#cover-picker')!);
-  const profile = document.querySelector<HTMLElement>('#catalog-profile')!;
-  const greeting = document.querySelector<HTMLElement>('#greeting')!;
   const importLink = document.querySelector<HTMLAnchorElement>('.course-import-link')!;
   const records = new Map([[builtInId, { title: builtInTitle, row: builtIn }]]);
   const deleting = new Set<string>();
@@ -99,7 +97,7 @@ export function setupCourseLibrary() {
 
   function commit(next: typeof preferences) {
     try {
-      localStorage.setItem(libraryStorageKey, JSON.stringify(next));
+      profileStorage.setItem(libraryStorageKey, JSON.stringify(next));
       preferences = next;
       return true;
     } catch {
@@ -224,10 +222,6 @@ export function setupCourseLibrary() {
 
   function refresh() {
     preferences = readLibrary();
-    const username = readUsername();
-    profile.hidden = !username;
-    greeting.textContent = username ? `Welcome, ${username}` : '';
-
     const lessons: { path: string; progressKey: string }[] = JSON.parse(builtInLink.dataset.courseLessons!);
     const progress = lessons.map((lesson) => ({ ...lesson, saved: readCourseProgress(lesson.progressKey) }));
     const completed = progress.filter((lesson) => lesson.saved === 'completed').length;
@@ -274,16 +268,19 @@ export function setupCourseLibrary() {
   setupPlaylistDrag(list, move);
   refresh();
   try {
-    const notice = sessionStorage.getItem(importDetailsNotice);
+    const notice = sessionStorage.getItem(profileStorageKey(importDetailsNotice));
     if (notice) {
       status.textContent = notice;
-      sessionStorage.removeItem(importDetailsNotice);
+      sessionStorage.removeItem(profileStorageKey(importDetailsNotice));
     }
   } catch {
     // Library access does not depend on session storage.
   }
   window.addEventListener('pageshow', (event) => {
-    if (event.persisted) refresh();
+    if (event.persisted) {
+      refresh();
+      void refreshBuiltInCover();
+    }
   });
 
   function activeCourses() {
@@ -304,10 +301,5 @@ export function setupCourseLibrary() {
     });
   }
 
-  function refreshAfterBackup() {
-    refresh();
-    void refreshBuiltInCover();
-  }
-
-  return { activeCourses, refresh, refreshAfterBackup };
+  return { activeCourses, refresh };
 }

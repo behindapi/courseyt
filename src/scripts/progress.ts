@@ -1,3 +1,4 @@
+import { profileStorage } from './profile-storage';
 type CourseProgress = number | 'completed';
 type PlaylistPosition = { index: number; seconds: number; entryKey?: string };
 type PlaylistProgress = PlaylistPosition | 'completed';
@@ -10,7 +11,7 @@ export function courseProgressKey(path: string, videoId: string) {
 
 export function readCourseProgress(key: string): CourseProgress | undefined {
   try {
-    const value = localStorage.getItem(key);
+    const value = profileStorage.getItem(key);
     if (value === 'completed') return value;
     if (value && /^\d+$/.test(value)) {
       const seconds = Number(value);
@@ -24,7 +25,7 @@ export function readCourseProgress(key: string): CourseProgress | undefined {
 export function saveCourseProgress(key: string, progress: CourseProgress) {
   try {
     if (progress !== 'completed' && readCourseProgress(key) === 'completed') return true;
-    localStorage.setItem(key, String(progress));
+    profileStorage.setItem(key, String(progress));
     return true;
   } catch {
     // Playback remains available when storage is restricted.
@@ -34,7 +35,7 @@ export function saveCourseProgress(key: string, progress: CourseProgress) {
 
 export function readPlaylistProgress(key: string): PlaylistProgress | undefined {
   try {
-    const raw = localStorage.getItem(key);
+    const raw = profileStorage.getItem(key);
     if (!raw) return;
     if (raw === 'completed') return raw;
     const value: Partial<PlaylistPosition> | null = JSON.parse(raw);
@@ -49,7 +50,7 @@ export function readPlaylistProgress(key: string): PlaylistProgress | undefined 
 
 export function savePlaylistProgress(key: string, progress: PlaylistProgress) {
   try {
-    localStorage.setItem(key, progress === 'completed' ? progress : JSON.stringify(progress));
+    profileStorage.setItem(key, progress === 'completed' ? progress : JSON.stringify(progress));
   } catch {
     // Playback remains available when storage is restricted.
   }

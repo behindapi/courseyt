@@ -2,14 +2,14 @@
 import '../styles/welcome.css';
 import Site from '../layouts/Site.astro';
 import Icon from '../components/Icon.astro';
-import { maxUsernameLength } from '../scripts/username';
+import { maxUsernameLength, usernameKey } from '../scripts/profile-storage';
 ---
 <Site page="welcome" title="courseyt — YouTube courses" description="Learn from YouTube videos organized into chapters."
   image="/images/webb-1280.webp">
-  <script slot="head" is:inline>
+  <script slot="head" define:vars={{ usernameKey }}>
     try {
-      const editingUsername = new URLSearchParams(location.search).get('edit') === 'username';
-      if (!editingUsername && localStorage.getItem('courseyt.username')?.trim()) location.replace('/courses/');
+      const addingProfile = new URLSearchParams(location.search).get('profile') === 'add';
+      if (!addingProfile && localStorage.getItem(usernameKey)?.trim()) location.replace('/courses/');
     } catch {
       // The public catalog remains available when storage is restricted.
     }
@@ -33,9 +33,10 @@ import { maxUsernameLength } from '../scripts/username';
           <label for="username">Username</label>
           <div class="form-row">
             <input id="username" type="text" autocomplete="nickname" maxlength={maxUsernameLength} aria-describedby="username-error" required />
-            <button class="primary-button" type="submit"><span data-submit-label>Open courses</span> <Icon name="arrow" size={17} /></button>
+            <button class="primary-button" type="submit">Continue <Icon name="arrow" size={17} /></button>
           </div>
           <p id="username-error" class="field-error" role="status" hidden></p>
+          <a class="nav-link welcome-library-link" href="/courses/" data-return-to-library hidden>Back to library</a>
           <noscript><a href="/courses/">Open the course catalog</a></noscript>
         </form>
         <p class="product-credit">A <a href="https://github.com/behindapi">behindapi</a> product</p>
@@ -68,16 +69,36 @@ import { maxUsernameLength } from '../scripts/username';
 </Site>
 
 <script>
-  import { readUsername, saveUsername } from '../scripts/username';
+  import { createProfileForNavigation, listProfiles, maxProfiles } from '../scripts/profile-storage';
 
   const form = document.querySelector<HTMLFormElement>('#welcome-form')!;
   const input = document.querySelector<HTMLInputElement>('#username')!;
   const error = document.querySelector<HTMLParagraphElement>('#username-error')!;
-  const editingUsername = new URLSearchParams(location.search).get('edit') === 'username';
+  const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+  const library = form.querySelector<HTMLAnchorElement>('[data-return-to-library]')!;
+  const addingProfile = new URLSearchParams(location.search).get('profile') === 'add';
 
-  if (editingUsername) {
-    input.value = readUsername();
-    form.querySelector('[data-submit-label]')!.textContent = 'Save username';
+  function showError(message: string) {
+    error.textContent = message;
+    error.hidden = false;
+  }
+
+  function showProfileLimit() {
+    submit.disabled = true;
+    input.disabled = true;
+    library.hidden = false;
+    showError('Both profile slots are in use.');
+    library.focus();
+  }
+
+  if (addingProfile) {
+    library.hidden = false;
+    try {
+      if (listProfiles().length >= maxProfiles) showProfileLimit();
+      else input.focus({ preventScroll: true });
+    } catch {
+      showError('Profiles couldn’t be loaded. Check that browser storage is available.');
+    }
   }
 
   input.addEventListener('input', () => {
@@ -85,20 +106,31 @@ import { maxUsernameLength } from '../scripts/username';
     error.hidden = true;
   });
 
-  form.addEventListener('submit', (event) => {
+  form.addEventListener('submit', async (event) => {
     event.preventDefault();
+    if (submit.disabled) return;
     const username = input.value.trim();
 
     if (!username) {
       input.setAttribute('aria-invalid', 'true');
-      error.textContent = 'Enter a username.';
-      error.hidden = false;
+      showError('Enter a username.');
       input.focus();
       return;
     }
 
-    saveUsername(username);
-    if (editingUsername) location.replace('/courses/');
-    else location.assign('/courses/');
+    submit.disabled = true;
+    try {
+      const profile = await createProfileForNavigation(username);
+      if (!profile) {
+        showProfileLimit();
+        return;
+      }
+      location.replace('/courses/restore/');
+    } catch {
+      submit.disabled = false;
+      library.hidden = false;
+      library.textContent = addingProfile ? 'Back to library' : 'Browse courses';
+      showError('The profile couldn’t be created. Check that browser storage is available.');
+    }
   });
 </script>

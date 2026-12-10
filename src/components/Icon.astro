@@ -1,6 +1,7 @@
 ---
 interface Props {
-  name: 'arrow' | 'back' | 'play' | 'external' | 'chapters' | 'edit' | 'grip' | 'trash' | 'restore' | 'reload' | 'search' | 'close' | 'bookmark';
+  name: 'arrow' | 'back' | 'play' | 'external' | 'chapters' | 'edit' | 'grip' | 'trash' | 'restore' | 'reload' | 'search' | 'close' | 'bookmark'
+    | 'profile' | 'chevron-down' | 'check' | 'plus' | 'file-export';
   size?: number;
 }
 
@@ -20,4 +21,12 @@ const { name, size = 20 } = Astro.props;
   {name === 'search' && <><circle cx="10.5" cy="10.5" r="6" /><path d="m15 15 4.5 4.5" /></>}
   {name === 'close' && <path d="m6 6 12 12M18 6 6 18" />}
   {name === 'bookmark' && <path d="M7 5h10v14l-5-3-5 3z" />}
+  {name === 'profile' && <><circle cx="12" cy="8" r="3.25" /><path d="M5 20v-1a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5v1" /></>}
+  {name === 'chevron-down' && <path d="m6 9 6 6 6-6" />}
+  {name === 'check' && <path d="m5 12 4 4L19 6" />}
+  {name === 'plus' && <path d="M12 5v14M5 12h14" />}
+  {name === 'file-export' && <>
+    <path d="M17 9V7l-4-4H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2v-2M13 3v4h4" />
+    <path d="M10 13h11m-3-3 3 3-3 3" />
+  </>}
 </svg>

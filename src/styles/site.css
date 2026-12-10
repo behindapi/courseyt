@@ -223,16 +223,52 @@ time { font-family: var(--mono); font-size: 12px; white-space: nowrap; color: va
 .eyebrow { color: var(--accent-text); font: 500 12px/1.5 var(--mono); text-transform: uppercase; letter-spacing: .105em; overflow-wrap: anywhere; }
 .page-intro .eyebrow { margin-bottom: 12px; }
 .catalog-profile {
-  display: inline-grid;
-  grid-template-columns: minmax(0, max-content) 44px;
-  align-items: start;
-  gap: 12px;
+  position: relative;
+  display: inline-block;
   max-width: 100%;
+  margin-block-end: clamp(24px, 3vw, 32px);
 }
-.catalog-profile #greeting { padding-block: 13px; }
-.catalog-profile .icon-button { --glass-control-edge: var(--glass-divider); }
-.course-library-actions, .library-backup-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.course-library-actions { margin-top: 20px; }
+.profile-toggle { max-width: 100%; text-align: start; }
+.profile-toggle span, .profile-option [data-profile-name] { min-width: 0; overflow-wrap: anywhere; }
+.profile-toggle svg, .profile-option svg { flex: none; }
+.profile-toggle[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
+.profile-options {
+  position: absolute;
+  z-index: 2;
+  inset: calc(100% + 8px) auto auto 0;
+  width: min(272px, calc(100vw - var(--gutter) * 2));
+  padding: 6px;
+  border: 1px solid var(--glass-edge);
+  border-radius: 14px;
+  background: var(--glass-wash) var(--surface);
+  box-shadow: var(--glass-sheen), var(--glass-shadow);
+}
+.profile-actions { margin-top: 4px; padding-top: 4px; border-top: 1px solid var(--glass-divider); }
+.profile-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 13px;
+  text-align: start;
+}
+.profile-option:is(:hover, :focus-visible) { background: rgb(211 228 252 / 9%); }
+.profile-option:focus-visible { outline-offset: -2px; }
+.profile-current { margin-inline-start: auto; color: var(--accent-text); }
+.course-library-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 20px; }
+.course-library-actions:has(.course-import-link) { column-gap: 12px; }
+.backup-restore > p:not(.player-status) { color: var(--muted); line-height: 1.6; overflow-wrap: anywhere; }
+.backup-restore .primary-button:disabled { opacity: .5; cursor: default; }
+@media (max-width: 430px) {
+  .backup-restore .course-library-actions { display: grid; }
+  .backup-restore .course-library-actions button { justify-content: center; }
+}
 
 .course-card {
   position: relative;

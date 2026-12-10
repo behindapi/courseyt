@@ -121,6 +121,8 @@ body.welcome {
 }
 .field-error { color: #ffb4a8; margin: 10px 0 0 16px; font-size: 13px; }
 .welcome-form .primary-button { border-radius: 999px; padding-inline: 19px; }
+.welcome-form .primary-button:disabled { opacity: .5; cursor: default; }
+.welcome-library-link { margin-inline-start: 16px; }
 .product-credit {
   margin: clamp(18px, 3vh, 29px) auto 0;
   color: var(--muted);

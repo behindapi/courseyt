@@ -6,6 +6,7 @@ import CourseSearch from '../../components/CourseSearch.astro';
 import Site from '../../layouts/Site.astro';
 import Icon from '../../components/Icon.astro';
 import Poster from '../../components/Poster.astro';
+import ProfileSwitcher from '../../components/ProfileSwitcher.astro';
 import { course, lessonPath } from '../../data/course';
 import { courseProgressKey } from '../../scripts/progress';
 
@@ -22,20 +23,13 @@ const hours = Math.round(course.lessons.reduce((total, lesson) => total + lesson
   <section class="hero content-hero" data-enter aria-labelledby="catalog-title">
     <div class="wrap content-inner">
       <div class="page-intro">
-        <p class="eyebrow catalog-profile" id="catalog-profile" hidden>
-          <span id="greeting"></span>
-          <a class="icon-button" href="/?edit=username" aria-label="Edit username" title="Edit username">
-            <Icon name="edit" size={17} />
-          </a>
-        </p>
+        <ProfileSwitcher />
         <h1 id="catalog-title">Course library<span class="title-dot">.</span></h1>
         <div class="course-library-actions">
           <a class="primary-button course-import-link" href="/courses/import/">Import a course <Icon name="arrow" size={17} /></a>
-          <div class="library-backup-actions" id="library-backup-actions" role="group" aria-label="Library backup" hidden>
-            <button class="nav-link" type="button" data-export-backup>Export backup</button>
-            <button class="nav-link" type="button" data-restore-backup>Restore backup</button>
-            <input type="file" accept=".json,application/json" aria-label="Choose a CourseYT backup file" hidden />
-          </div>
+          <button class="icon-button" type="button" data-export-backup aria-label="Export backup" title="Export backup" hidden>
+            <Icon name="file-export" size={20} />
+          </button>
         </div>
         <p class="player-status" id="library-status" role="status"></p>
       </div>
@@ -102,11 +96,8 @@ const hours = Math.round(course.lessons.reduce((total, lesson) => total + lesson
 <script>
   import { setupCourseLibrary } from '../../scripts/course-library';
   import { setupCourseSearch } from '../../scripts/course-search';
-  import { setupLibraryBackup } from '../../scripts/library-backup';
-  const { activeCourses, refresh, refreshAfterBackup } = setupCourseLibrary();
-  const syncSearchUsername = setupCourseSearch(activeCourses, refresh);
-  setupLibraryBackup(() => {
-    refreshAfterBackup();
-    syncSearchUsername?.();
-  });
+  import { setupBackupExport } from '../../scripts/library-backup';
+  const { activeCourses, refresh } = setupCourseLibrary();
+  setupCourseSearch(activeCourses, refresh);
+  setupBackupExport(document.querySelector('[data-export-backup]')!, document.querySelector('#library-status')!);
 </script>

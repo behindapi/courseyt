@@ -1,0 +1,108 @@
+---
+import Icon from './Icon.astro';
+---
+<div class="catalog-profile" id="catalog-profile" hidden>
+  <a class="nav-link" href="/?profile=add" data-create-profile hidden>
+    <Icon name="profile" size={19} /> Create profile
+  </a>
+  <button class="nav-link profile-toggle" type="button" aria-controls="profile-options" aria-expanded="false" hidden>
+    <Icon name="profile" size={19} />
+    <span data-active-username></span>
+    <Icon name="chevron-down" size={15} />
+  </button>
+  <div class="profile-options" id="profile-options" hidden>
+    <div data-profile-list></div>
+    <div class="profile-actions">
+      <a class="profile-option" data-add-profile href="/?profile=add"><Icon name="plus" size={18} /> Add profile</a>
+      <a class="profile-option" href="/courses/restore/"><Icon name="restore" size={18} /> Restore backup</a>
+    </div>
+  </div>
+  <template>
+    <button class="profile-option" type="button">
+      <Icon name="profile" size={18} />
+      <span data-profile-name></span>
+      <span class="profile-current" data-current-profile hidden><Icon name="check" size={16} /></span>
+    </button>
+  </template>
+</div>
+
+<script>
+  import { activeProfileId, listProfiles, maxProfiles, selectProfileForNavigation } from '../scripts/profile-storage';
+  import { readUsername } from '../scripts/username';
+
+  const switcher = document.querySelector<HTMLElement>('#catalog-profile')!;
+  const toggle = switcher.querySelector<HTMLButtonElement>('.profile-toggle')!;
+  const username = toggle.querySelector<HTMLElement>('[data-active-username]')!;
+  const create = switcher.querySelector<HTMLAnchorElement>('[data-create-profile]')!;
+  const options = switcher.querySelector<HTMLElement>('#profile-options')!;
+  const list = options.querySelector<HTMLElement>('[data-profile-list]')!;
+  const add = options.querySelector<HTMLAnchorElement>('[data-add-profile]')!;
+  const template = switcher.querySelector('template')!;
+  const status = document.querySelector<HTMLElement>('#library-status')!;
+
+  function close() {
+    options.hidden = true;
+    toggle.setAttribute('aria-expanded', 'false');
+  }
+
+  function refresh() {
+    const name = readUsername();
+    username.textContent = name;
+    toggle.hidden = !name;
+    create.hidden = Boolean(name);
+    switcher.hidden = false;
+    close();
+  }
+
+  function switchTo(id: ReturnType<typeof activeProfileId>) {
+    if (id !== activeProfileId()) {
+      try {
+        selectProfileForNavigation(id);
+        location.replace('/courses/');
+        return;
+      } catch {
+        status.textContent = 'The profile couldn’t be switched. Check that browser storage is available.';
+      }
+    }
+    close();
+    toggle.focus();
+  }
+
+  toggle.addEventListener('click', () => {
+    if (!options.hidden) return close();
+    try {
+      const profiles = listProfiles();
+      list.replaceChildren(...profiles.map(({ id, username: name }) => {
+        const option = document.importNode(template.content, true);
+        const button = option.querySelector('button')!;
+        button.querySelector('[data-profile-name]')!.textContent = name;
+        if (id === activeProfileId()) {
+          button.setAttribute('aria-current', 'true');
+          button.querySelector<HTMLElement>('[data-current-profile]')!.hidden = false;
+        }
+        button.addEventListener('click', () => switchTo(id));
+        return option;
+      }));
+      add.hidden = profiles.length >= maxProfiles;
+      options.hidden = false;
+      toggle.setAttribute('aria-expanded', 'true');
+    } catch {
+      status.textContent = 'Profiles couldn’t be loaded. Check that browser storage is available.';
+    }
+  });
+
+  switcher.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || options.hidden) return;
+    event.preventDefault();
+    close();
+    toggle.focus();
+  });
+  document.addEventListener('click', (event) => {
+    if (!switcher.contains(event.target as Node)) close();
+  });
+  switcher.addEventListener('focusout', (event) => {
+    if (!switcher.contains(event.relatedTarget as Node | null)) close();
+  });
+  window.addEventListener('pageshow', refresh);
+  refresh();
+</script>

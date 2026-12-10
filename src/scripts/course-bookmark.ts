@@ -1,3 +1,4 @@
+import { profileStorage } from './profile-storage';
 import { refreshCourseDetails } from './course-metadata';
 import { saveEditedPlaylist, saveImportedCourse, type ImportedCourse, type ImportedVideo } from './imported-courses';
 
@@ -32,7 +33,7 @@ export function setupCourseBookmark(search: HTMLElement, activeCourses: () => Im
   let noticeTimer = 0;
   let lastDestination: string | null = null;
   try {
-    lastDestination = localStorage.getItem(lastDestinationKey);
+    lastDestination = profileStorage.getItem(lastDestinationKey);
   } catch {
     // Course selection still works when preferences cannot be read.
   }
@@ -145,7 +146,7 @@ export function setupCourseBookmark(search: HTMLElement, activeCourses: () => Im
   function saved(course: ImportedCourse, opener: HTMLButtonElement) {
     lastDestination = course.id;
     try {
-      localStorage.setItem(lastDestinationKey, course.id);
+      profileStorage.setItem(lastDestinationKey, course.id);
     } catch {
       // The save succeeded even if the last destination could not be recorded.
     }

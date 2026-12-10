@@ -1,5 +1,6 @@
 import { course as systemDesign, posterUrl } from '../data/course';
 import { coverPresets, coverPresetUrl, type CoverPresetId } from '../data/cover-presets';
+import { profileStorageKey } from './profile-storage';
 
 export type CourseCover = Blob | { preset: CoverPresetId };
 export const coverImageWidth = 960;
@@ -72,7 +73,8 @@ export async function loadVideoCover(image: HTMLImageElement, videoId?: string) 
 }
 
 export async function readStoredCourseCover(key: string): Promise<CourseCover | undefined> {
-  const value = await useCoverStore('readonly', (store) => store.get(key));
+  const scopedKey = profileStorageKey(key);
+  const value = await useCoverStore('readonly', (store) => store.get(scopedKey));
   if (value instanceof Blob) return value;
   const preset = coverPresets.find(({ id }) => id === value?.preset);
   if (preset) return { preset: preset.id };
@@ -97,7 +99,8 @@ export async function loadCourseCover(image: HTMLImageElement, key: string) {
 }
 
 export async function deleteCourseCover(key: string) {
-  await useCoverStore('readwrite', (store) => store.delete(key));
+  const scopedKey = profileStorageKey(key);
+  await useCoverStore('readwrite', (store) => store.delete(scopedKey));
 }
 
 export async function restoreCourseCovers(covers: ReadonlyMap<string, CourseCover>, writeLibrary: () => void) {
@@ -117,9 +120,10 @@ export async function restoreCourseCovers(covers: ReadonlyMap<string, CourseCove
     transaction.onabort = () => reject(writeError ?? transaction.error);
 
     for (const [key, cover] of covers) {
-      const existing = store.getKey(key);
+      const scopedKey = profileStorageKey(key);
+      const existing = store.getKey(scopedKey);
       existing.onsuccess = () => {
-        if (existing.result === undefined) missing.set(key, cover);
+        if (existing.result === undefined) missing.set(scopedKey, cover);
         if (--remaining !== 0) return;
         try {
           for (const [missingKey, missingCover] of missing) store.add(missingCover, missingKey);
@@ -195,8 +199,12 @@ export function setupCoverPicker(dialog: HTMLDialogElement) {
     syncButtons();
     try {
       const cover = choice instanceof File ? await resizeCover(choice) : choice;
-      if (cover) await useCoverStore('readwrite', (store) => store.put(cover, target.key));
-      else await deleteCourseCover(target.key);
+      if (cover) {
+        const key = profileStorageKey(target.key);
+        await useCoverStore('readwrite', (store) => store.put(cover, key));
+      } else {
+        await deleteCourseCover(target.key);
+      }
       target.cover = cover;
       showCourseCover(target.image, cover);
       target.status.textContent = cover ? 'Cover saved in this browser.' : 'Default cover restored.';
