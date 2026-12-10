@@ -61,7 +61,7 @@ const { title, description, image, page } = Astro.props;
       </div>
     </header>
     <main id="main" tabindex="-1"><slot /></main>
-    <SiteFooter showStart={page === 'welcome'} />
+    {page === 'welcome' && <SiteFooter />}
   </body>
 </html>
 <script>

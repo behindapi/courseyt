@@ -1,12 +1,6 @@
 ---
 import Icon from './Icon.astro';
 import { productSections } from '../data/product-sections';
-
-interface Props {
-  showStart?: boolean;
-}
-
-const { showStart = false } = Astro.props;
 ---
 <footer class="site-footer closing footer-columns">
   <div class="wrap">
@@ -18,13 +12,13 @@ const { showStart = false } = Astro.props;
         </p>
         <p class="footer-description">Organize YouTube videos and playlists into courses. Your library and progress are saved in this browser.</p>
         <p class="footer-byline">A behindapi product</p>
-        {showStart && <a class="primary-button footer-start" href="#username">Build your first course <Icon name="arrow" size={17} /></a>}
+        <a class="primary-button footer-start" href="#username">Build your first course <Icon name="arrow" size={17} /></a>
       </div>
       <nav class="footer-links" aria-labelledby="footer-product-title">
         <h2 id="footer-product-title">Product</h2>
         <ul>
           {productSections.map(({ id, label }) => (
-            <li><a href={`${showStart ? '' : '/'}#${id}`}>{label}</a></li>
+            <li><a href={`#${id}`}>{label}</a></li>
           ))}
         </ul>
       </nav>
