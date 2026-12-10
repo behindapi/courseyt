@@ -1,6 +1,7 @@
 ---
 import Credit from '../../components/Credit.astro';
 import CourseControls from '../../components/CourseControls.astro';
+import CourseProgress from '../../components/CourseProgress.astro';
 import Site from '../../layouts/Site.astro';
 import Icon from '../../components/Icon.astro';
 import Poster from '../../components/Poster.astro';
@@ -41,7 +42,8 @@ const hours = Math.round(course.lessons.reduce((total, lesson) => total + lesson
               <p class="eyebrow">{course.topic}</p>
               <h2>{course.title}</h2>
               <p>{course.description}</p>
-              <p class="card-meta">{lessons.length} lessons <span aria-hidden="true">·</span> About {hours} hours<span data-course-status hidden> <span aria-hidden="true">·</span> <span data-completed></span></span></p>
+              <p class="card-meta">{lessons.length} lessons <span aria-hidden="true">·</span> About {hours} hours</p>
+              <CourseProgress total={lessons.length} />
               <span class="card-action"><span data-course-action>Open course</span> <Icon name="arrow" size={19} /></span>
             </div>
           </a>
@@ -78,6 +80,7 @@ const hours = Math.round(course.lessons.reduce((total, lesson) => total + lesson
               <h2 data-imported-title></h2>
               <p data-imported-summary hidden></p>
               <p class="card-meta" data-imported-meta></p>
+              <CourseProgress />
               <span class="card-action"><span data-imported-action></span> <Icon name="arrow" size={19} /></span>
             </div>
           </a>

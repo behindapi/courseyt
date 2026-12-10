@@ -16,7 +16,6 @@ export function getStaticPaths() {
 }
 
 const { lesson, index } = Astro.props;
-const nextLesson = course.lessons[index + 1];
 const previewLesson = index === 0 ? undefined : lesson;
 const editableVideos = course.lessons.map(({ videoId, title, duration, chapters }) => ({ videoId, title, duration, chapters }));
 ---
@@ -33,7 +32,21 @@ const editableVideos = course.lessons.map(({ videoId, title, duration, chapters 
         data-course-progress={courseProgressKey(course.path, lesson.videoId)} data-course-videos={JSON.stringify(editableVideos)}>
         <LessonPlayer watchUrl={watchUrl(lesson.videoId)} creator={lesson.creator}>
           <Poster slot="poster" lesson={previewLesson} priority />
-          <a class="nav-link" id="next-system-video" href={nextLesson ? lessonPath(nextLesson) : undefined} hidden={!nextLesson}>Next lesson <Icon name="arrow" size={17} /></a>
+          <section class="chapter-panel" aria-labelledby="chapters-title">
+            <h2 id="chapters-title"><Icon name="chapters" size={19} /> Chapters in this lesson</h2>
+            <ol>
+              {lesson.chapters.map((chapter, chapterIndex) => (
+                <li>
+                  <button class="chapter" type="button" data-chapter={chapter.seconds}
+                    aria-current={chapterIndex === 0 ? 'true' : undefined}>
+                    <span class="chapter-number" aria-hidden="true">{String(chapterIndex + 1).padStart(2, '0')}</span>
+                    <span>{chapter.title}</span>
+                    <time datetime={`PT${chapter.seconds}S`}>{formatDuration(chapter.seconds)}</time>
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </section>
         </LessonPlayer>
         <div class="lesson-sidebar">
           <PlaylistEditor />
@@ -51,21 +64,6 @@ const editableVideos = course.lessons.map(({ videoId, title, duration, chapters 
               ))}
             </ol>
           </nav>
-          <section class="chapter-panel" aria-labelledby="chapters-title">
-            <h2 id="chapters-title"><Icon name="chapters" size={19} /> Chapters in this lesson</h2>
-            <ol>
-              {lesson.chapters.map((chapter, chapterIndex) => (
-                <li>
-                  <button class="chapter" type="button" data-chapter={chapter.seconds}
-                    aria-current={chapterIndex === 0 ? 'true' : undefined}>
-                    <span class="chapter-number" aria-hidden="true">{String(chapterIndex + 1).padStart(2, '0')}</span>
-                    <span>{chapter.title}</span>
-                    <time datetime={`PT${chapter.seconds}S`}>{formatDuration(chapter.seconds)}</time>
-                  </button>
-                </li>
-              ))}
-            </ol>
-          </section>
         </div>
       </div>
       <Credit />
@@ -75,8 +73,9 @@ const editableVideos = course.lessons.map(({ videoId, title, duration, chapters 
 <script>
   import { loadCourseCover } from '../../../scripts/course-covers';
   import { course as systemDesign, lessonPath } from '../../../data/course';
-  import { builtInCourseId, importedCourseEntry, importedCourseUrl, readImportedCourse, rememberImportedVideo, videoEntryKey, type ImportedCourse } from '../../../scripts/imported-courses';
+  import { builtInCourseId, importedCourseEntry, importedCourseUrl, readImportedCourse, rememberImportedVideo, videoEntryKey, type ImportedCourse, type ImportedVideo } from '../../../scripts/imported-courses';
   import { setupLesson } from '../../../scripts/lesson';
+  import { setupLessonNavigation } from '../../../scripts/lesson-navigation';
   import { setupPlaylistEditor } from '../../../scripts/playlist-editor';
 
   const lesson = document.querySelector<HTMLElement>('[data-lesson]');
@@ -96,33 +95,33 @@ const editableVideos = course.lessons.map(({ videoId, title, duration, chapters 
     const playback = setupLesson(lesson, { onPlaying: () => rememberImportedVideo(builtInCourseId, key) });
     const coverImage = lesson.querySelector<HTMLImageElement>('[data-course-cover]')!;
     const editor = document.querySelector<HTMLElement>('#playlist-editor')!;
-    const nextLink = document.querySelector<HTMLAnchorElement>('#next-system-video')!;
     const fallback = document.querySelector<HTMLElement>('#static-system-videos')!;
+    const updateNavigation = setupLessonNavigation(lesson, selectVideo);
 
-    function showNext(saved: ImportedCourse) {
+    function renderNavigation(saved: ImportedCourse) {
       const videos = saved.videos ?? [];
-      const index = videos.findIndex((video) => videoEntryKey(video) === key);
-      const next = videos[index + 1];
-      nextLink.hidden = !next;
-      if (next) nextLink.href = importedCourseUrl(saved.id, videoEntryKey(next));
+      updateNavigation(videos, videos.findIndex((video) => videoEntryKey(video) === key));
+    }
+
+    function selectVideo(video: ImportedVideo) {
+      if (videoEntryKey(video) === key) return;
+      playback.saveProgress();
+      const existing = systemDesign.lessons.find((item) => item.videoId === video.videoId);
+      location.assign(!readImportedCourse(builtInCourseId) && existing ? lessonPath(existing) : importedCourseUrl(builtInCourseId, videoEntryKey(video)));
     }
 
     void loadCourseCover(coverImage, systemDesign.path);
     fallback.hidden = true;
     const editing = setupPlaylistEditor(editor, original, playback.saveProgress, (previous, saved) => {
       if (saved.videos?.some((video) => videoEntryKey(video) === key)) {
-        showNext(saved);
+        renderNavigation(saved);
       } else {
         const previousIndex = previous.videos?.findIndex((video) => videoEntryKey(video) === key) ?? 0;
         const next = saved.videos?.[Math.max(0, Math.min(previousIndex, saved.videos.length - 1))];
         location.replace(importedCourseUrl(saved.id, next && videoEntryKey(next)));
       }
-    }, (video) => {
-      if (videoEntryKey(video) === key) return;
-      const existing = systemDesign.lessons.find((item) => item.videoId === video.videoId);
-      location.assign(!readImportedCourse(builtInCourseId) && existing ? lessonPath(existing) : importedCourseUrl(builtInCourseId, videoEntryKey(video)));
-    });
-    if (customized) showNext(customized);
+    }, selectVideo);
+    renderNavigation(original);
     editing.updateCurrent(key);
   }
 </script>

@@ -1,12 +1,15 @@
-import { readCourseProgress, readPlaylistProgress, saveCourseProgress, savePlaylistProgress } from './progress';
+import { playlistEntryKey } from './imported-courses';
+import { courseProgressKey, readCourseProgress, readPlaylistProgress, saveCourseProgress, savePlaylistProgress } from './progress';
+import { trackWatchedVideo } from './watched-video';
 
 interface YouTubePlayer {
   cuePlaylist(options: { listType: 'playlist'; list: string }): void;
+  getDuration(): number;
   getCurrentTime(): number;
+  getPlaybackRate(): number;
   getPlaylist(): string[] | undefined;
   getPlaylistIndex(): number;
   loadPlaylist(options: { listType: 'playlist'; list: string; index: number; startSeconds: number }): void;
-  playVideoAt(index: number): void;
   seekTo(seconds: number, allowSeekAhead: boolean): void;
   destroy(): void;
 }
@@ -32,11 +35,11 @@ declare global {
 const youtubeOrigin = 'https://www.youtube.com';
 const playerState = { ended: 0, playing: 1, paused: 2 } as const;
 const progressIntervalMs = 5000;
+const watchSampleMs = 500;
 let youtubeApi: Promise<YouTubeAPI> | undefined;
 
 interface LessonOptions {
-  playlistId?: string;
-  playlistStartIndex?: number;
+  playlist?: { id: string; path: string; startIndex?: number; startEntry?: string };
   onPlaying?: () => void;
   onPlaylistUpdate?: (videos: string[], index: number, playVideoAt: (index: number) => void) => void;
 }
@@ -138,7 +141,8 @@ export async function loadPlaylistVideos(playlistId: string, preview: HTMLElemen
   }
 }
 
-export function setupLesson(lesson: HTMLElement, { playlistId, playlistStartIndex, onPlaying, onPlaylistUpdate }: LessonOptions = {}) {
+export function setupLesson(lesson: HTMLElement, { playlist, onPlaying, onPlaylistUpdate }: LessonOptions = {}) {
+  const playlistId = playlist?.id;
   const listeners = new AbortController();
   const eventOptions = { signal: listeners.signal };
   const frame = lesson.querySelector<HTMLElement>('[data-player]')!;
@@ -146,59 +150,148 @@ export function setupLesson(lesson: HTMLElement, { playlistId, playlistStartInde
   const play = lesson.querySelector<HTMLButtonElement>('[data-play]')!;
   const playLabel = play.querySelector<HTMLElement>('[data-play-label]')!;
   const status = lesson.querySelector<HTMLElement>('[data-status]')!;
+  const complete = lesson.querySelector<HTMLButtonElement>('[data-mark-complete]')!;
+  const completion = lesson.querySelector<HTMLElement>('[data-video-completed]')!;
   const watch = lesson.querySelector<HTMLAnchorElement>('[data-watch]')!;
-  const chapters = lesson.querySelectorAll<HTMLButtonElement>('[data-chapter]');
   const source = new URL(watch.href);
   const progressKey = lesson.dataset.courseProgress!;
-  let lastSaved = playlistId ? undefined : readCourseProgress(progressKey);
-  let playlistProgress = playlistId ? readPlaylistProgress(progressKey) : undefined;
-  const initialPlaylistPosition = playlistStartIndex !== undefined
-    ? { index: playlistStartIndex, seconds: typeof playlistProgress === 'object' && playlistProgress.index === playlistStartIndex ? playlistProgress.seconds : 0 }
-    : typeof playlistProgress === 'object' && (playlistProgress.index || playlistProgress.seconds) ? playlistProgress : undefined;
+  let playlistProgress = playlist ? readPlaylistProgress(progressKey) : undefined;
+  const savedPosition = typeof playlistProgress === 'object' ? playlistProgress : undefined;
+  let activeIndex = playlist?.startIndex ?? savedPosition?.index ?? 0;
+  let activeKey = playlist
+    ? playlist.startEntry && courseProgressKey(playlist.path, playlist.startEntry)
+    : progressKey;
+  let lastSaved = activeKey ? readCourseProgress(activeKey) : undefined;
+  let watched = activeKey ? trackWatchedVideo(activeKey) : undefined;
+  const matchingPosition = savedPosition &&
+    (savedPosition.entryKey ? savedPosition.entryKey === playlist?.startEntry : savedPosition.index === activeIndex)
+    ? savedPosition : undefined;
+  const initialPlaylistPosition = playlist?.startIndex !== undefined
+    ? { index: activeIndex, seconds: typeof lastSaved === 'number' ? lastSaved :
+      lastSaved === undefined ? matchingPosition?.seconds ?? 0 : 0 }
+    : savedPosition && (savedPosition.index || savedPosition.seconds) ? savedPosition : undefined;
 
   let selectedTime = 0;
+  let chapterSelected = false;
   let player: YouTubePlayer | undefined;
   let loading = false;
   let warmed = false;
   let hasPlayed = false;
+  let playing = false;
+  let nextSave = 0;
   let progressTimer: number | undefined;
   let releasePlayer: (() => void) | undefined;
 
-  function selectStart(seconds: number) {
-    selectedTime = seconds;
+  function highlightChapters(seconds: number) {
     let currentChapter: HTMLButtonElement | undefined;
-    for (const chapter of chapters) {
+    for (const chapter of lesson.querySelectorAll<HTMLButtonElement>('[data-chapter]')) {
       chapter.removeAttribute('aria-current');
       if (Number(chapter.dataset.chapter) <= seconds) currentChapter = chapter;
     }
     currentChapter?.setAttribute('aria-current', 'true');
+  }
 
+  function selectStart(seconds: number) {
+    selectedTime = seconds;
+    highlightChapters(seconds);
     if (seconds) source.searchParams.set('t', `${seconds}s`);
     else source.searchParams.delete('t');
+    if (playlist) source.searchParams.set('index', String(activeIndex + 1));
     watch.href = source.href;
   }
 
+  function renderCompletion() {
+    const completed = lastSaved === 'completed';
+    completion.hidden = !completed;
+    complete.hidden = completed || !watched?.canComplete();
+  }
+
+  function syncPlaylistEntry() {
+    if (!playlist || !player) return;
+    const index = player.getPlaylistIndex();
+    const videos = player.getPlaylist();
+    const entry = videos && playlistEntryKey(videos, index);
+    if (!videos || !entry) return;
+    const key = courseProgressKey(playlist.path, entry);
+    if (activeKey !== key) {
+      watched?.save();
+      activeKey = key;
+      lastSaved = readCourseProgress(key);
+      watched = trackWatchedVideo(key);
+      renderCompletion();
+    }
+    if (activeIndex !== index) {
+      chapterSelected = false;
+      activeIndex = index;
+      selectStart(0);
+    }
+    onPlaylistUpdate?.(videos, index, (next) => {
+      const selected = playlistEntryKey(videos, next);
+      if (!player || !selected || next === activeIndex) return;
+      rememberProgress();
+      playing = hasPlayed = false;
+      watched?.breakPlayback();
+      const saved = readCourseProgress(courseProgressKey(playlist.path, selected));
+      player.loadPlaylist({ listType: 'playlist', list: playlist.id, index: next, startSeconds: typeof saved === 'number' ? saved : 0 });
+    });
+    return entry;
+  }
+
   function rememberProgress() {
+    watched?.save();
     if (!hasPlayed || !player) return;
+    if (playlist && player.getPlaylistIndex() !== activeIndex) return;
     const seconds = Math.floor(player.getCurrentTime());
     if (!Number.isSafeInteger(seconds) || seconds < 0) return;
-    if (playlistId) {
-      const index = player.getPlaylistIndex();
-      const videos = player.getPlaylist();
-      if (videos?.length && index >= 0) onPlaylistUpdate?.(videos, index, (next) => player?.playVideoAt(next));
-      if (Number.isSafeInteger(index) && index >= 0 &&
-        (typeof playlistProgress !== 'object' || playlistProgress.index !== index || playlistProgress.seconds !== seconds)) {
-        playlistProgress = { index, seconds };
+    if (playlist) {
+      const entryKey = syncPlaylistEntry();
+      if (entryKey && (typeof playlistProgress !== 'object' || playlistProgress.index !== activeIndex ||
+        playlistProgress.seconds !== seconds || playlistProgress.entryKey !== entryKey)) {
+        playlistProgress = { index: activeIndex, seconds, entryKey };
         savePlaylistProgress(progressKey, playlistProgress);
       }
-    } else if (seconds !== lastSaved) {
-      saveCourseProgress(progressKey, seconds);
-      lastSaved = seconds;
+    }
+    if (activeKey && lastSaved !== 'completed' && seconds !== lastSaved && saveCourseProgress(activeKey, seconds)) {
+      lastSaved = readCourseProgress(activeKey) ?? seconds;
     }
   }
 
+  function samplePlayback() {
+    if (!playing || !player) return;
+    if (playlist && (!activeKey || player.getPlaylistIndex() !== activeIndex)) syncPlaylistEntry();
+    const time = performance.now();
+    if (watched && lastSaved !== 'completed') {
+      const duration = player.getDuration();
+      const wasHidden = complete.hidden;
+      watched.sample(player.getCurrentTime(), duration, player.getPlaybackRate(), time);
+      renderCompletion();
+      if (wasHidden && !complete.hidden) watched.save();
+    }
+    if (time >= nextSave) {
+      rememberProgress();
+      nextSave = time + progressIntervalMs;
+    }
+  }
+
+  function markCompleted() {
+    if (!activeKey || !saveCourseProgress(activeKey, 'completed')) return false;
+    lastSaved = 'completed';
+    renderCompletion();
+    return true;
+  }
+
+  renderCompletion();
+  complete.addEventListener('click', () => {
+    if (!watched?.canComplete() || lastSaved === 'completed') return;
+    if (playlist && player && player.getPlaylistIndex() !== activeIndex) return;
+    rememberProgress();
+    if (markCompleted()) completion.focus();
+    else status.textContent = 'Completion couldn’t be saved in this browser.';
+  }, eventOptions);
+
   if (initialPlaylistPosition) {
-    playLabel.textContent = initialPlaylistPosition.seconds || playlistStartIndex === undefined
+    selectStart(initialPlaylistPosition.seconds);
+    playLabel.textContent = initialPlaylistPosition.seconds || playlist?.startIndex === undefined
       ? `Resume video ${initialPlaylistPosition.index + 1}` : `Play video ${initialPlaylistPosition.index + 1}`;
   } else if (playlistProgress === 'completed') {
     playLabel.textContent = 'Replay playlist';
@@ -230,13 +323,15 @@ export function setupLesson(lesson: HTMLElement, { playlistId, playlistStartInde
   play.addEventListener('pointerenter', warmConnection, { once: true, ...eventOptions });
   play.addEventListener('focus', warmConnection, { once: true, ...eventOptions });
 
-  for (const chapter of chapters) {
-    chapter.addEventListener('click', () => {
-      selectStart(Number(chapter.dataset.chapter));
-      playLabel.textContent = 'Play video';
-      player?.seekTo(selectedTime, true);
-    }, eventOptions);
-  }
+  lesson.addEventListener('click', (event) => {
+    const chapter = (event.target as Element).closest<HTMLButtonElement>('[data-chapter]');
+    if (!chapter) return;
+    watched?.breakPlayback();
+    chapterSelected = true;
+    selectStart(Number(chapter.dataset.chapter));
+    playLabel.textContent = 'Play video';
+    player?.seekTo(selectedTime, true);
+  }, eventOptions);
 
   play.addEventListener('click', async () => {
     if (loading || player) return;
@@ -255,7 +350,7 @@ export function setupLesson(lesson: HTMLElement, { playlistId, playlistStartInde
     iframe.allowFullscreen = true;
     const embed = new URL(playlistId ? '/embed' : `/embed/${lesson.dataset.video}`, youtubeOrigin);
     embed.search = new URLSearchParams({
-      autoplay: initialPlaylistPosition ? '0' : '1',
+      autoplay: initialPlaylistPosition || (playlistId && chapterSelected) ? '0' : '1',
       enablejsapi: '1',
       playsinline: '1',
       origin: location.origin,
@@ -278,7 +373,8 @@ export function setupLesson(lesson: HTMLElement, { playlistId, playlistStartInde
       failed = true;
       clearTimeout(timeout);
       window.clearInterval(progressTimer);
-      hasPlayed = false;
+      playing = hasPlayed = false;
+      watched?.breakPlayback();
       controller.abort();
       instance?.destroy();
       iframe.remove();
@@ -315,8 +411,8 @@ export function setupLesson(lesson: HTMLElement, { playlistId, playlistStartInde
             poster.hidden = true;
             frame.removeAttribute('aria-busy');
             status.textContent = '';
-            if (playlistId && initialPlaylistPosition) {
-              player.loadPlaylist({ listType: 'playlist', list: playlistId, index: initialPlaylistPosition.index, startSeconds: initialPlaylistPosition.seconds });
+            if (playlistId && (initialPlaylistPosition || chapterSelected)) {
+              player.loadPlaylist({ listType: 'playlist', list: playlistId, index: activeIndex, startSeconds: selectedTime });
             } else if (selectedTime !== start) {
               player.seekTo(selectedTime, true);
             }
@@ -326,28 +422,33 @@ export function setupLesson(lesson: HTMLElement, { playlistId, playlistStartInde
             window.clearInterval(progressTimer);
 
             if (event.data === playerState.playing) {
-              hasPlayed = true;
+              playing = hasPlayed = true;
+              watched?.breakPlayback();
+              if (playlist) syncPlaylistEntry();
               onPlaying?.();
-              if (playlistId) rememberProgress();
-              progressTimer = window.setInterval(rememberProgress, progressIntervalMs);
+              nextSave = performance.now() + progressIntervalMs;
+              samplePlayback();
+              progressTimer = window.setInterval(samplePlayback, watchSampleMs);
               if (!performance.getEntriesByName('courseyt-click-to-playing').length) {
                 performance.measure('courseyt-click-to-playing', { start: startMark.startTime, end: performance.now() });
                 status.textContent = '';
               }
-            } else if (event.data === playerState.paused) {
-              rememberProgress();
-            } else if (event.data === playerState.ended && hasPlayed) {
-              hasPlayed = false;
-              if (playlistId) {
-                const listLength = player?.getPlaylist()?.length;
-                const index = player?.getPlaylistIndex();
-                if (listLength && index !== undefined && index >= 0) {
-                  playlistProgress = index === listLength - 1 ? 'completed' : { index: index + 1, seconds: 0 };
+            } else {
+              if (!playlist || player?.getPlaylistIndex() === activeIndex) samplePlayback();
+              playing = false;
+              watched?.breakPlayback();
+              if (event.data === playerState.ended && hasPlayed) {
+                hasPlayed = false;
+                watched?.save();
+                markCompleted();
+                const videos = playlist && player?.getPlaylist();
+                const next = videos && playlistEntryKey(videos, activeIndex + 1);
+                if (next) {
+                  playlistProgress = { index: activeIndex + 1, seconds: 0, entryKey: next };
                   savePlaylistProgress(progressKey, playlistProgress);
                 }
-              } else {
-                saveCourseProgress(progressKey, 'completed');
-                lastSaved = 'completed';
+              } else if (event.data === playerState.paused) {
+                rememberProgress();
               }
             }
           },
@@ -364,7 +465,11 @@ export function setupLesson(lesson: HTMLElement, { playlistId, playlistStartInde
 
   return {
     saveProgress: rememberProgress,
+    updateChapters() {
+      highlightChapters(player?.getCurrentTime() ?? selectedTime);
+    },
     dispose() {
+      watched?.save();
       listeners.abort();
       releasePlayer?.();
     },

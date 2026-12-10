@@ -1,10 +1,6 @@
+import { isChapter, parseChapterLine, type Chapter } from '../data/chapters';
 import { playlistIdPattern, videoIdPattern } from '../data/youtube';
 import { courseProgressKey, readCourseProgress, readPlaylistProgress, saveCourseProgress } from './progress';
-
-interface Chapter {
-  title: string;
-  seconds: number;
-}
 
 export interface ImportedVideo {
   videoId: string;
@@ -83,12 +79,6 @@ export function parseCourseLinks(input: string): { source: CourseSource } | { er
   return { source: { kind: 'videos', videos } };
 }
 
-function parseTimestamp(timestamp: string) {
-  const parts = timestamp.split(':').map(Number);
-  const seconds = parts.reduce((total, part) => total * 60 + part, 0);
-  return parts.slice(1).every((part) => part < 60) && Number.isSafeInteger(seconds) ? seconds : undefined;
-}
-
 export function parseChapters(input: string) {
   const chapters: Chapter[] = [];
   const seenTimes = new Set<number>();
@@ -96,16 +86,14 @@ export function parseChapters(input: string) {
   for (const [index, line] of input.split(/\r?\n/).entries()) {
     if (!line.trim()) continue;
 
-    const match = line.trim().match(/^(\d+(?::\d{2}){1,2})\s+(.+)$/);
-    const seconds = match && parseTimestamp(match[1]);
-    const title = match?.[2].replace(/^[-–—](?:\s+|$)/, '').trim();
-    if (seconds == null || !title) {
+    const chapter = parseChapterLine(line);
+    if (!chapter) {
       return { error: `Line ${index + 1} needs a timestamp and a chapter title. Use M:SS or H:MM:SS.` };
     }
-    if (seenTimes.has(seconds)) return { error: `Line ${index + 1} repeats a timestamp. Use each timestamp once.` };
+    if (seenTimes.has(chapter.seconds)) return { error: `Line ${index + 1} repeats a timestamp. Use each timestamp once.` };
 
-    seenTimes.add(seconds);
-    chapters.push({ title, seconds });
+    seenTimes.add(chapter.seconds);
+    chapters.push(chapter);
   }
 
   return { chapters: chapters.sort((a, b) => a.seconds - b.seconds) };
@@ -117,6 +105,20 @@ export function importedCourseUrl(id: string, videoId?: string) {
 
 export function videoEntryKey(video: ImportedVideo) {
   return video.entryId ?? video.videoId;
+}
+
+function repeatedVideoKey(videoId: string, count: number) {
+  return count > 1 ? `${count}:${videoId}` : videoId;
+}
+
+export function playlistEntryKey(videoIds: string[], index: number) {
+  const videoId = videoIds[index];
+  if (!videoId) return;
+  let count = 1;
+  for (let i = 0; i < index; i++) {
+    if (videoIds[i] === videoId) count++;
+  }
+  return repeatedVideoKey(videoId, count);
 }
 
 export function playlistStoragePath(id: string) {
@@ -147,34 +149,38 @@ export function readLastImportedVideo(id: string) {
 export function importedCourseEntry(course: ImportedCourse) {
   const path = importedCourseUrl(course.id);
   const storagePath = playlistStoragePath(course.id);
-  if (course.kind === 'playlist') {
-    const progress = readPlaylistProgress(courseProgressKey(storagePath, course.playlistId));
-    const action = progress === 'completed' ? 'Replay course' : progress && (progress.index || progress.seconds) ? 'Continue course' : 'Open course';
-    return { path, action };
+  const position = course.kind === 'playlist' ? readPlaylistProgress(courseProgressKey(storagePath, course.playlistId)) : undefined;
+  const total = course.videos?.length;
+  if (!course.videos?.length) {
+    const action = position && (position === 'completed' || position.index || position.seconds) ? 'Continue course' : 'Open course';
+    return { path, action, total, completed: 0, video: undefined };
   }
 
-  if (!course.videos.length) return { path, action: 'Open course' };
-  const progress = course.videos.map((video) => {
+  const playlistPosition = typeof position === 'object' ? position : undefined;
+  const progress = course.videos.map((video, index) => {
     const key = videoEntryKey(video);
-    return { key, saved: readCourseProgress(courseProgressKey(storagePath, key)) };
+    const legacySeconds = playlistPosition &&
+      (playlistPosition.entryKey ? playlistPosition.entryKey === key : playlistPosition.index === index)
+      ? playlistPosition.seconds : undefined;
+    return { key, saved: readCourseProgress(courseProgressKey(storagePath, key)) ?? legacySeconds };
   });
-  if (progress.every((video) => video.saved === 'completed')) return { path, action: 'Replay course' };
-
-  const last = readLastImportedVideo(course.id);
   const unfinished = progress.filter((video) => video.saved !== 'completed');
+  const completed = progress.length - unfinished.length;
+  if (!unfinished.length) {
+    return { path, action: 'Replay course', total, completed, video: progress[0].key };
+  }
+
+  const last = readLastImportedVideo(course.id) ?? playlistPosition?.entryKey ??
+    (playlistPosition?.index ? progress[playlistPosition.index]?.key : undefined);
   const next = unfinished.find((video) => video.key === last) ?? unfinished.find((video) => video.saved) ?? unfinished[0];
-  const started = progress.some((video) => video.key === last || video.saved);
+  const started = last || position === 'completed' || progress.some((video) => video.saved);
   return {
     path: next.key === videoEntryKey(course.videos[0]) ? path : importedCourseUrl(course.id, next.key),
     action: started ? 'Continue course' : 'Open course',
+    total,
+    completed,
+    video: next.key,
   };
-}
-
-function isChapter(value: unknown): value is Chapter {
-  if (!value || typeof value !== 'object') return false;
-  const { title, seconds } = value as Partial<Chapter>;
-  return typeof title === 'string' && Boolean(title.trim()) && typeof seconds === 'number' &&
-    Number.isSafeInteger(seconds) && seconds >= 0;
 }
 
 function isImportedVideo(value: unknown): value is ImportedVideo {
@@ -263,7 +269,7 @@ export function cachePlaylistVideos(id: string, playlistId: string, videoIds: st
   const videos = videoIds.map((videoId): ImportedVideo => {
     const count = (occurrences.get(videoId) ?? 0) + 1;
     occurrences.set(videoId, count);
-    return count === 1 ? { videoId, chapters: [] } : { videoId, entryId: `${count}:${videoId}`, chapters: [] };
+    return count === 1 ? { videoId, chapters: [] } : { videoId, entryId: repeatedVideoKey(videoId, count), chapters: [] };
   });
   const updated = { ...course, videos };
   if (JSON.stringify(course.videos) !== JSON.stringify(videos)) localStorage.setItem(key, JSON.stringify(updated));
@@ -279,14 +285,19 @@ export function saveEditedPlaylist(original: ImportedCourse, videos: ImportedVid
   localStorage.setItem(key, JSON.stringify(updated));
 
   if (original.kind === 'playlist' && original.videos) {
-    const path = importedCourseUrl(original.id);
+    const path = playlistStoragePath(original.id);
     const progress = readPlaylistProgress(courseProgressKey(path, original.playlistId));
-    if (progress === 'completed') {
-      original.videos.forEach((video) => saveCourseProgress(courseProgressKey(path, videoEntryKey(video)), 'completed'));
-    } else if (progress && original.videos[progress.index]) {
-      const entry = videoEntryKey(original.videos[progress.index]);
-      saveCourseProgress(courseProgressKey(path, entry), progress.seconds);
-      rememberImportedVideo(original.id, entry);
+    if (typeof progress === 'object') {
+      const previous = original.videos[progress.index];
+      const entry = progress.entryKey ?? (previous && videoEntryKey(previous));
+      if (entry) {
+        rememberImportedVideo(original.id, entry);
+        const progressKey = courseProgressKey(path, entry);
+        if (!progress.entryKey && videos.some((video) => videoEntryKey(video) === entry) &&
+          readCourseProgress(progressKey) === undefined) {
+          saveCourseProgress(progressKey, progress.seconds);
+        }
+      }
     }
   }
   return true;

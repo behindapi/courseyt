@@ -18,9 +18,19 @@ const { watchUrl, creator } = Astro.props;
       </button>
     </div>
   </div>
+  <nav class="lesson-navigation" data-lesson-navigation aria-label="Video navigation" hidden>
+    <div class="lesson-navigation-edge lesson-navigation-previous" data-lesson-previous hidden>
+      <button class="icon-button lesson-navigation-button" type="button" aria-label="Previous video" title="Previous video"><Icon name="back" size={22} /></button>
+    </div>
+    <div class="lesson-navigation-edge lesson-navigation-next" data-lesson-next hidden>
+      <button class="icon-button lesson-navigation-button" type="button" aria-label="Next video" title="Next video"><Icon name="arrow" size={22} /></button>
+    </div>
+  </nav>
   <div class="video-details">
     {creator && <p>Video by {creator}</p>}
     <a class="external-link" data-watch href={watchUrl} target="_blank" rel="noopener">Watch on YouTube <Icon name="external" size={17} /></a>
+    <button class="nav-link mark-complete" type="button" data-mark-complete hidden>Mark as complete</button>
+    <p class="video-completed" data-video-completed tabindex="-1" hidden>Video completed</p>
   </div>
   <p class="player-status" role="status" data-status></p>
   <slot />

@@ -18,6 +18,20 @@ function readLibrary() {
   }
 }
 
+function renderCourseProgress(row: HTMLElement, completed: number, total?: number) {
+  const bar = row.querySelector<HTMLProgressElement>('[data-card-progress]')!;
+  const label = row.querySelector<HTMLElement>('[data-progress-label]')!;
+  const finished = Boolean(total && completed === total);
+  row.classList.toggle('course-completed', finished);
+  bar.max = total || 1;
+  if (total === undefined) bar.removeAttribute('value');
+  else bar.value = completed;
+  const count = total === undefined ? 'Video count unavailable' : total === 0 ? 'No videos' :
+    `${completed} of ${total} ${total === 1 ? 'video' : 'videos'} complete`;
+  label.textContent = finished ? `Completed · ${count}` : count;
+  bar.setAttribute('aria-label', label.textContent);
+}
+
 function renderImportedCard(row: HTMLElement, course: ImportedCourse) {
   const entry = importedCourseEntry(course);
   const { topic, summary, meta } = importedCardDetails(course);
@@ -28,6 +42,7 @@ function renderImportedCard(row: HTMLElement, course: ImportedCourse) {
   row.querySelector('[data-imported-topic]')!.textContent = topic;
   row.querySelector('[data-imported-meta]')!.textContent = meta;
   row.querySelector('[data-imported-action]')!.textContent = entry.action;
+  renderCourseProgress(row, entry.completed, entry.total);
   const description = row.querySelector<HTMLElement>('[data-imported-summary]')!;
   description.textContent = summary;
   description.hidden = !summary;
@@ -219,15 +234,14 @@ export function setupCourseLibrary() {
     const allComplete = completed === lessons.length;
     const current = progress.find((lesson) => typeof lesson.saved === 'number' && lesson.saved > 0);
     builtInLink.href = (current ?? progress.find((lesson) => lesson.saved !== 'completed'))?.path ?? lessons[0].path;
-    builtInLink.querySelector<HTMLElement>('[data-course-status]')!.hidden = completed === 0;
-    builtInLink.querySelector('[data-completed]')!.textContent = allComplete ? 'Completed' : `${completed} of ${lessons.length} completed`;
+    renderCourseProgress(builtIn, completed, lessons.length);
     builtInLink.querySelector('[data-course-action]')!.textContent = allComplete ? 'Replay course' : completed || current ? 'Continue course' : 'Open course';
     const editedBuiltIn = readImportedCourse(builtInCourseId);
     if (editedBuiltIn) {
       const entry = importedCourseEntry(editedBuiltIn);
       builtInLink.href = entry.path;
       builtInLink.querySelector('[data-course-action]')!.textContent = entry.action;
-      builtInLink.querySelector<HTMLElement>('[data-course-status]')!.hidden = true;
+      renderCourseProgress(builtIn, entry.completed, entry.total);
     }
 
     const imports = readImportedCourses();

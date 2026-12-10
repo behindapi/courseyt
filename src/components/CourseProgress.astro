@@ -1,0 +1,11 @@
+---
+interface Props {
+  total?: number;
+}
+
+const { total } = Astro.props;
+---
+<div class="card-progress">
+  <p data-progress-label>{total ? `0 of ${total} videos complete` : 'Video count unavailable'}</p>
+  <progress data-card-progress aria-label="Course completion" max={total || 1} value={total ? 0 : undefined}></progress>
+</div>

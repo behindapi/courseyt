@@ -181,6 +181,12 @@ time { font-family: var(--mono); font-size: 12px; white-space: nowrap; color: va
 .card-copy h2 { font-size: clamp(29px, 3.3vw, 46px); font-weight: 500; letter-spacing: -.055em; margin-block: 10px 13px; overflow-wrap: anywhere; }
 .card-copy > p:not(.eyebrow) { color: var(--muted); font-size: 14px; line-height: 1.6; }
 .card-copy .card-meta { margin-top: 13px; }
+.card-progress { display: grid; gap: 6px; margin-top: 14px; color: var(--muted); font-size: 13px; }
+.card-progress progress { width: 100%; height: 8px; accent-color: var(--accent-text); }
+.card-progress progress:indeterminate { opacity: .65; }
+.course-record.course-completed { --line: #417c58; --accent-text: #9de1b2; background: #193122; }
+.course-completed > .course-card { background: #1d3928; }
+.course-completed .card-progress { color: var(--accent-text); }
 .card-action { color: var(--accent-text); display: inline-flex; align-items: center; gap: 9px; align-self: flex-start; margin-top: 22px; font-size: 14px; font-weight: 700; }
 .card-action svg { transition: transform .18s ease; }
 .course-card:hover .card-action svg { transform: translateX(4px); }
@@ -244,7 +250,6 @@ time { font-family: var(--mono); font-size: 12px; white-space: nowrap; color: va
 .playlist-video-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin-top: 5px; }
 .playlist-video-source { display: inline-flex; align-items: center; gap: 3px; min-height: 24px; color: var(--muted); font-size: 11px; }
 .playlist-video-duration {
-  margin-inline-start: auto;
   padding: 4px 5px;
   border: 1px solid var(--line);
   border-radius: 5px;
@@ -291,6 +296,28 @@ time { font-family: var(--mono); font-size: 12px; white-space: nowrap; color: va
 .imported-lesson .player-poster { background: radial-gradient(ellipse at 50% 30%, #382431, #111722 76%); }
 .lesson-sidebar { display: grid; min-width: 0; gap: 12px; }
 .lesson-video { min-width: 0; }
+.lesson-navigation { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-block: 8px 2px; }
+.lesson-navigation-next { grid-column: 2; justify-self: end; }
+.lesson-navigation-button { border: 1px solid var(--line); border-radius: 50%; background: var(--surface); color: var(--ink); }
+@media (min-width: 1050px) and (hover: hover) and (pointer: fine) {
+  .lesson-grid { position: relative; container-type: inline-size; }
+  .lesson-navigation { display: contents; }
+  .lesson-navigation-edge {
+    position: absolute;
+    grid-column: auto;
+    justify-self: auto;
+    inset-block-start: 0;
+    display: grid;
+    place-items: center;
+    inline-size: var(--gutter);
+    block-size: max(200px, calc((100cqw - 22px) * 45 / 112));
+  }
+  .lesson-navigation-previous { inset-inline-end: 100%; }
+  .lesson-navigation-next { inset-inline-start: 100%; }
+  .lesson-navigation-button { opacity: 0; transition: opacity .18s ease; }
+  .lesson-navigation-edge:hover .lesson-navigation-button,
+  .lesson-navigation-button:focus { opacity: 1; }
+}
 .player, .player-poster { position: relative; }
 .player { isolation: isolate; overflow: hidden; border-radius: var(--radius); width: 100%; aspect-ratio: 16/9; min-height: 200px; background: #07090d; border: 1px solid var(--line); }
 .player iframe, .player-poster { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
@@ -301,8 +328,12 @@ time { font-family: var(--mono); font-size: 12px; white-space: nowrap; color: va
 .play-button[aria-disabled="true"] { cursor: wait; }
 .video-details { display: flex; gap: 2px 12px; flex-wrap: wrap; align-items: center; justify-content: space-between; margin-top: 5px; }
 .video-details > p { font-size: 13px; color: var(--subtle); }
+.mark-complete { min-height: 44px; padding-inline: 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+.video-details > .video-completed { color: #9de1b2; font-weight: 600; }
 .player-status { color: var(--muted); font-size: 13px; line-height: 1.55; }
 .chapter-panel { min-width: 0; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); padding: 16px 12px 12px; }
+.lesson-video > .chapter-panel { margin-top: 12px; }
+.chapter-panel .chapter-empty { margin: 0; padding: 0 9px 8px; }
 .chapter-panel h2 { display: flex; align-items: center; gap: 9px; padding: 3px 9px 16px; color: var(--ink); font-size: 15px; font-weight: 700; }
 .chapter-panel h2 svg { color: var(--accent-text); }
 .chapter-panel ol { display: grid; gap: 6px; list-style: none; padding: 0; }

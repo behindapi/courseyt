@@ -15,6 +15,7 @@ export function setupPlaylistEditor(
   editor: HTMLElement, course: ImportedCourse,
   beforeSave: () => void, onSave: (original: ImportedCourse, saved: ImportedCourse) => void,
   onSelect: (video: ImportedVideo, index: number) => void,
+  onDetailsUpdated?: () => void,
 ) {
   let original = course;
   let videos = [...(original.videos ?? [])];
@@ -224,6 +225,7 @@ export function setupPlaylistEditor(
       videos = [...cached.videos];
       details = readCachedVideoDetails(course.id);
       render();
+      onDetailsUpdated?.();
       links.focus();
       status.textContent = `Loaded ${videos.length} videos.`;
     } catch {
@@ -256,6 +258,7 @@ export function setupPlaylistEditor(
         videos = [...original.videos ?? []];
       }
       details = readCachedVideoDetails(course.id);
+      onDetailsUpdated?.();
       const unavailable = result.videos.filter((video) => video.availability === 'unavailable').length;
       status.textContent = unavailable ? `Video details refreshed. ${unavailable} ${unavailable === 1 ? 'video is' : 'videos are'} unavailable.`
         : 'Video details refreshed.';

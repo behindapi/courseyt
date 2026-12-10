@@ -1,3 +1,4 @@
+import { chaptersFromDescription } from '../data/chapters';
 import { playlistIdPattern, videoIdPattern, type MetadataQuery, type YouTubeSourceDetails, type YouTubeVideoDetails } from '../data/youtube';
 
 interface PlaylistPage {
@@ -121,10 +122,13 @@ export async function readYouTubeDetails(query: MetadataQuery, apiKey: string, s
     });
     for (const video of result.items) {
       if (video.id === ids[0]) cover = readFirstVideoCover(video, signal);
+      const duration = durationInSeconds(video.contentDetails?.duration);
+      const chapters = chaptersFromDescription(video.snippet?.description, duration);
       metadata.set(video.id, {
         videoId: video.id,
         ...sourceDetails(video.snippet),
-        duration: durationInSeconds(video.contentDetails?.duration),
+        duration,
+        chapters: chapters.length ? chapters : undefined,
         availability: video.status?.privacyStatus === 'private' ? 'unavailable'
           : video.status?.embeddable === false ? 'youtube-only' : 'available',
       });

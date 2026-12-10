@@ -1,3 +1,5 @@
+import { isChapter, type Chapter } from './chapters';
+
 export const videoIdPattern = /^[A-Za-z0-9_-]{11}$/;
 export const playlistIdPattern = /^[A-Za-z0-9_-]{2,}$/;
 
@@ -11,6 +13,7 @@ export interface YouTubeSourceDetails {
 export interface YouTubeVideoDetails extends YouTubeSourceDetails {
   videoId: string;
   duration?: number;
+  chapters?: Chapter[];
   availability: 'available' | 'unavailable' | 'youtube-only';
 }
 
@@ -23,8 +26,10 @@ export function isYouTubeSourceDetails(value: unknown): value is YouTubeSourceDe
 
 export function isYouTubeVideoDetails(value: unknown): value is YouTubeVideoDetails {
   if (!isYouTubeSourceDetails(value)) return false;
-  const { videoId, duration, availability } = value as Partial<YouTubeVideoDetails>;
+  const { videoId, duration, chapters, availability } = value as Partial<YouTubeVideoDetails>;
   return typeof videoId === 'string' && videoIdPattern.test(videoId) &&
     (duration === undefined || (Number.isSafeInteger(duration) && duration > 0)) &&
+    (chapters === undefined || (Array.isArray(chapters) &&
+      chapters.every((chapter, index) => isChapter(chapter) && (!index || chapter.seconds > chapters[index - 1].seconds)))) &&
     (availability === 'available' || availability === 'unavailable' || availability === 'youtube-only');
 }
