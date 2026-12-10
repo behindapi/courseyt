@@ -227,7 +227,7 @@ import { maxUsernameLength } from '../scripts/profile-storage';
         showProfileLimit();
         return;
       }
-      location.replace('/courses/restore/');
+      location.replace('/courses/restore/?setup=1');
     } catch {
       submit.disabled = false;
       library.hidden = false;

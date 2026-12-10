@@ -279,8 +279,7 @@ time { font-family: var(--mono); font-size: 12px; white-space: nowrap; color: va
 .backup-restore > p:not(.player-status) { color: var(--muted); line-height: 1.6; overflow-wrap: anywhere; }
 .backup-restore .primary-button:disabled { opacity: .5; cursor: default; }
 .suggested-section-title { margin-bottom: 18px; font-size: clamp(28px, 3.6vw, 46px); font-weight: 500; letter-spacing: -.045em; }
-.restore-suggestions { margin-top: clamp(26px, 5vw, 56px); }
-.restore-suggestions > p { margin: -8px 0 18px; color: var(--muted); font-size: 14px; line-height: 1.55; }
+.setup-suggestions { margin-top: clamp(26px, 5vw, 56px); }
 @media (max-width: 430px) {
   .backup-restore .course-library-actions { display: grid; }
   .backup-restore .course-library-actions button { justify-content: center; }

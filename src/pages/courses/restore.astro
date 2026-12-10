@@ -9,17 +9,17 @@ import { course } from '../../data/course';
   <section class="hero content-hero" data-enter aria-labelledby="restore-title">
     <div class="wrap content-inner">
       <div class="page-intro backup-restore" hidden>
-        <h1 id="restore-title">Restore backup<span class="title-dot">.</span></h1>
-        <p>Choose a courseyt backup to restore into <strong data-restore-username></strong>. Existing progress and courses are kept.</p>
+        <h1 id="restore-title"><span data-page-title>Restore backup</span><span class="title-dot">.</span></h1>
+        <p data-restore-description>Choose a courseyt backup to restore into <strong data-restore-username></strong>. Existing progress and courses are kept.</p>
+        <p data-setup-description hidden>Choose any suggested courses you’d like to add, or continue straight to your library.</p>
         <div class="course-library-actions">
           <button class="primary-button" type="button" data-continue-to-library>Continue to library <Icon name="arrow" size={17} /></button>
           <button class="nav-link" type="button" data-restore-backup><Icon name="restore" size={18} /> Restore backup</button>
           <input type="file" accept=".json,application/json" aria-label="Choose a courseyt backup file" hidden />
         </div>
         <p class="player-status" id="restore-status" role="status"></p>
-        <section class="restore-suggestions" aria-labelledby="restore-suggestions-title">
-          <h2 id="restore-suggestions-title" class="suggested-section-title">Suggested Courses</h2>
-          <p>Select courses to add when you continue to your library.</p>
+        <section class="setup-suggestions" aria-labelledby="setup-suggestions-title" hidden>
+          <h2 id="setup-suggestions-title" class="suggested-section-title">Suggested Courses</h2>
           <SuggestedCourses selectable />
         </section>
       </div>
@@ -39,14 +39,28 @@ import { course } from '../../data/course';
   if (!username) {
     location.replace('/');
   } else {
-    page.querySelector('[data-restore-username]')!.textContent = username;
+    const isSetup = new URLSearchParams(location.search).get('setup') === '1';
     const continueButton = page.querySelector<HTMLButtonElement>('[data-continue-to-library]')!;
     const restoreButton = page.querySelector<HTMLButtonElement>('[data-restore-backup]')!;
-    const suggestions = setupSuggestedCourses(page.querySelector<HTMLElement>('[data-suggested-courses]')!, { defer: true });
+    let suggestions: ReturnType<typeof setupSuggestedCourses> | undefined;
+    if (isSetup) {
+      const title = 'Set up your library';
+      document.title = `${title} — courseyt`;
+      page.querySelector('[data-page-title]')!.textContent = title;
+      page.querySelector<HTMLElement>('[data-restore-description]')!.hidden = true;
+      page.querySelector<HTMLElement>('[data-setup-description]')!.hidden = false;
+      page.querySelector<HTMLElement>('.setup-suggestions')!.hidden = false;
+      suggestions = setupSuggestedCourses(page.querySelector<HTMLElement>('[data-suggested-courses]')!, { defer: true });
+    } else {
+      page.querySelector('[data-restore-username]')!.textContent = username;
+      continueButton.before(restoreButton);
+      continueButton.classList.replace('primary-button', 'nav-link');
+      restoreButton.classList.replace('nav-link', 'primary-button');
+    }
     continueButton.addEventListener('click', async () => {
       if (continueButton.disabled) return;
       restoreButton.disabled = continueButton.disabled = true;
-      if (await suggestions.saveSelection()) location.replace('/courses/');
+      if (!suggestions || await suggestions.saveSelection()) location.replace('/courses/');
       else restoreButton.disabled = continueButton.disabled = false;
     });
     setupBackupRestore(
@@ -54,7 +68,7 @@ import { course } from '../../data/course';
       page.querySelector('input[type="file"]')!,
       page.querySelector('#restore-status')!,
       continueButton,
-      suggestions.setBusy,
+      suggestions?.setBusy,
     );
     page.hidden = false;
   }
